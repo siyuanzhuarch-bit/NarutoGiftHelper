@@ -58,6 +58,7 @@ public class MockActivity extends Activity {
 
     private void home() {
         LinearLayout l = column();
+        l.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
         l.addView(label("礼包测试首页"));
         // An image entry with no text and no description: only reachable by tapNear from its label.
         View image = new View(this);
@@ -67,7 +68,8 @@ public class MockActivity extends Activity {
             v.setBackgroundColor(0xff4caf50);
         });
         l.addView(image, new LinearLayout.LayoutParams(dp(220), dp(120)));
-        l.addView(label("图片入口"));
+        l.addView(label("图片入口"), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         l.addView(button("游戏礼包", () -> {
             mark("gift-entry");
             startActivity(new Intent(this, MockActivity.class).putExtra("page", "tasks"));

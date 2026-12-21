@@ -265,20 +265,43 @@ final class Engine extends Thread {
         List<String> pkgs = new ArrayList<>();
         JSONArray a = st.optJSONArray("packages");
         if (a != null) for (int i = 0; i < a.length(); i++) pkgs.add(a.optString(i));
-        if (st.optBoolean("homeFirst", true)) {
+        if (st.optBoolean("homeFirst", false)) {
+            // Android 14 may carry out a Home press late and cover the app just opened: wait it out
             s.pressHome();
-            pause(900);
+            pause(2000);
         }
         String pkg = s.launch(app, pkgs, st.optBoolean("fresh", true));
         if (pkg == null) {
-            if (!st.has("fail")) st = copyWith(st, "fail", "手机上没找到「" + app + "」，或系统不让打开");
             line("没能打开「" + app + "」");
-            if (!st.optBoolean("optional") && !st.has("else")) throw new Fail(st.optString("fail"));
+            String why = st.optString("fail", "手机上没找到「" + app + "」，或系统不让打开");
+            if (!st.optBoolean("optional") && !st.has("else")) throw new Fail(why);
             return false;
         }
         line("打开「" + app + "」（" + pkg + "）");
-        pause(st.optLong("wait", 6000));
+        long wait = st.optLong("wait", 6000);
+        if (!inFront(pkg, Math.min(wait, 8000))) {
+            line("「" + app + "」没有出现在前台（现在是 " + f.foreground() + "），再打开一次");
+            s.launch(app, pkgs, false);
+            if (!inFront(pkg, 8000)) {
+                String why = "「" + app + "」打不开或被挡住（前台是 " + f.foreground() + "）";
+                if (!st.optBoolean("optional") && !st.has("else")) throw new Fail(why);
+                line(why);
+                return false;
+            }
+        }
+        pause(wait);
         return true;
+    }
+
+    /** Waits until the app's window is on screen. */
+    private boolean inFront(String pkg, long timeout) {
+        long end = System.currentTimeMillis() + timeout;
+        while (true) {
+            check();
+            if (f.foreground().contains(pkg)) return true;
+            if (System.currentTimeMillis() >= end) return false;
+            pause(300);
+        }
     }
 
     private boolean desktop(JSONObject st) {
@@ -517,16 +540,6 @@ final class Engine extends Thread {
     private static double region(JSONObject st, String key, int i, double dflt) {
         JSONArray r = st.optJSONArray(key);
         return r == null ? dflt : r.optDouble(i, dflt);
-    }
-
-    private static JSONObject copyWith(JSONObject st, String k, String v) {
-        try {
-            JSONObject c = new JSONObject(st.toString());
-            c.put(k, v);
-            return c;
-        } catch (Exception e) {
-            return st;
-        }
     }
 
     private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }

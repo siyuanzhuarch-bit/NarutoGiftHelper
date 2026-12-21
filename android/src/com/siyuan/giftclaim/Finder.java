@@ -122,6 +122,22 @@ final class Finder {
         }
     }
 
+    /** Packages of the app windows on screen, top first (our own strip excluded). */
+    List<String> foreground() {
+        List<String> out = new ArrayList<>();
+        try {
+            for (AccessibilityWindowInfo w : service.getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo root = w.getRoot();
+                if (root == null) continue;
+                String pkg = String.valueOf(root.getPackageName());
+                if (!self.equals(pkg) && !out.contains(pkg)) out.add(pkg);
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return out;
+    }
+
     List<Hit> find(Spec spec) { return filter(all(), spec); }
 
     List<Hit> filter(List<Hit> hits, Spec spec) {

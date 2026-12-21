@@ -50,6 +50,12 @@ final class Overlay {
             lp.x = Ui.dp(service, 6);
             try {
                 wm.addView(view, lp);
+                view.postDelayed(() -> {
+                    if (view == null) return;
+                    int[] at = new int[2];
+                    stop.getLocationOnScreen(at);
+                    Log.app(service, "停止按钮位置 " + (at[0] + stop.getWidth() / 2) + "," + (at[1] + stop.getHeight() / 2));
+                }, 800);
             } catch (RuntimeException e) {
                 view = null;
                 Log.app(service, "悬浮停止条显示失败：" + e);

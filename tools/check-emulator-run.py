@@ -49,7 +49,14 @@ need(len(runs) >= 2, "run 2 recorded")
 if len(runs) >= 2:
     p = runs[1]["platforms"][0] if runs[1]["platforms"] else {}
     print("   slow:", p.get("status"), runs[1].get("stop"))
-    need(p.get("status") == "STOPPED" and "音量" in runs[1].get("stop", ""), "volume down stopped the run")
+    need(p.get("status") == "STOPPED" and "音量" in runs[1].get("stop", ""), "hardware volume-down stopped the run")
+
+print("run 3")
+need(len(runs) >= 3, "run 3 recorded")
+if len(runs) >= 3:
+    p = runs[2]["platforms"][0] if runs[2]["platforms"] else {}
+    print("   slow:", p.get("status"), runs[2].get("stop"))
+    need(p.get("status") == "STOPPED" and "停止" in runs[2].get("stop", ""), "on-screen 停止 button stopped the run")
 
 try:
     names = tarfile.open(f"{out}/diag.tar").getnames()

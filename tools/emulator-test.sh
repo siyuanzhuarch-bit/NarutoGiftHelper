@@ -2,7 +2,7 @@
 # End-to-end test on an Android emulator: the helper must really click through the mock gift app.
 #   bash tools/emulator-test.sh <test helper apk> <mock apk> <output dir>
 # Run 1 (mock + missing): every step of the mock flow, a missing app → clean failure with evidence.
-# Run 2 (slow): volume-down must stop it.
+# Run 2 (slow): the hardware volume-down key must stop it. Run 3 (slow): the on-screen 停止 button must.
 set -uo pipefail
 apk="$1"; mock="$2"; out="$3"
 mkdir -p "$out"
@@ -41,12 +41,24 @@ sleep 20; adb exec-out screencap -p > "$out/during-run1.png"
 wait_runs 1 240 || echo "run 1 did not finish in time"
 sleep 3; adb exec-out screencap -p > "$out/after-run1.png"
 
-echo "== run 2: stop with volume down"
+echo "== run 2: stop with the hardware volume-down key"
 adb shell am start -n $pkg/.StartActivity --es only slow
 sleep 10
-adb shell input keyevent KEYCODE_VOLUME_DOWN
+# a real key press through the emulator (shell "input keyevent" skips the accessibility key filter)
+adb emu event send EV_KEY:KEY_VOLUMEDOWN:1 || echo "adb emu failed"
+sleep 0.2
+adb emu event send EV_KEY:KEY_VOLUMEDOWN:0 || true
 wait_runs 2 60 || echo "run 2 did not stop in time"
 sleep 3; adb exec-out screencap -p > "$out/after-run2.png"
+
+echo "== run 3: stop with the on-screen 停止 button"
+adb shell am start -n $pkg/.StartActivity --es only slow
+sleep 10
+pos="$(adb exec-out run-as $pkg cat files/app.log | grep '停止按钮位置' | tail -1 | grep -o '[0-9]*,[0-9]*$')"
+echo "stop button at: $pos"
+adb exec-out screencap -p > "$out/during-run3.png"
+[[ -n "$pos" ]] && adb shell input tap "${pos%,*}" "${pos#*,}"
+wait_runs 3 60 || echo "run 3 did not stop in time"
 
 adb logcat -d > "$out/logcat.txt"
 adb exec-out run-as $pkg cat files/history.json > "$out/history.json" 2>/dev/null
