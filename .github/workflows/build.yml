@@ -1,0 +1,96 @@
+# Builds the APK in the cloud and publishes it as a normal Release (not a prerelease), so
+#   https://github.com/<owner>/NarutoGiftHelper/releases/latest/download/NarutoGiftHelper.apk
+# always gives the newest version, with no login and no zip. (替身计时器 lesson: Actions artifacts need
+# login, come zipped, mix branches, and the artifact quota once filled up.)
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+    paths: ['android/**', 'tools/**', '.github/workflows/build.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # 替身计时器 lesson: a third-party Android setup action failed once; the runner's own SDK works.
+      - name: Android SDK 35 and Build Tools 35.0.0 (preinstalled SDK on the runner)
+        run: |
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          manager="$(ls "$sdk"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$manager" --licenses > /dev/null || true
+          "$manager" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+
+      # Same key every build, so a new version installs over the old one and keeps settings.
+      # 1) Repository secret GIFT_KEYSTORE_B64 (base64 of a .jks, password "android") if set.
+      # 2) Otherwise the key kept in the Actions cache from an earlier build.
+      # 3) Otherwise a new key is made, cached, and also kept 30 days as a private artifact
+      #    so it can be put into the secret (then the cache no longer matters).
+      - name: Signing key from secret
+        env:
+          GIFT_KEYSTORE_B64: ${{ secrets.GIFT_KEYSTORE_B64 }}
+        run: |
+          mkdir -p .build-tools
+          if [ -n "$GIFT_KEYSTORE_B64" ]; then
+            echo "$GIFT_KEYSTORE_B64" | base64 -d > .build-tools/gift.jks
+            echo "KEY_SOURCE=secret" >> "$GITHUB_ENV"
+          fi
+
+      - name: Signing key from cache
+        if: env.KEY_SOURCE != 'secret'
+        id: keycache
+        uses: actions/cache@v4
+        with:
+          path: .build-tools/gift.jks
+          key: gift-signing-key-v1
+
+      - name: Note where the key came from
+        if: env.KEY_SOURCE != 'secret'
+        run: |
+          if [ -f .build-tools/gift.jks ]; then echo "KEY_SOURCE=cache" >> "$GITHUB_ENV"; else echo "KEY_SOURCE=new" >> "$GITHUB_ENV"; fi
+
+      - name: Build and sign (rules are checked first)
+        run: bash android/build-apk.sh
+
+      - name: Checksums
+        run: |
+          cd deliverables
+          sha256sum *.apk | tee SHA256SUMS.txt
+          echo "Signing key source: $KEY_SOURCE" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish Release v<version>
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(grep -o 'android:versionName="[^"]*"' android/AndroidManifest.xml | cut -d'"' -f2)"
+          tag="v${version}"
+          note="火影礼包助手 ${version}（${GITHUB_SHA::7}，构建 ${GITHUB_RUN_ID}）。直接下载 NarutoGiftHelper.apk 安装；签名不变时可覆盖安装。"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" deliverables/*.apk deliverables/SHA256SUMS.txt --clobber
+            gh release edit "$tag" --notes "$note" --latest
+          else
+            gh release create "$tag" deliverables/*.apk deliverables/SHA256SUMS.txt --latest \
+              --target "$GITHUB_SHA" --title "火影礼包助手 ${version}" --notes "$note"
+          fi
+          echo "Download: https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/NarutoGiftHelper.apk" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep a newly made signing key (put it in the GIFT_KEYSTORE_B64 secret)
+        if: env.KEY_SOURCE == 'new'
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-key-KEEP-PRIVATE
+          path: .build-tools/gift.jks
+          retention-days: 30

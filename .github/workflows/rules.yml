@@ -1,0 +1,17 @@
+# Rules-only changes need no new APK: the app downloads rules/rules.json from main by itself.
+# This only checks the file so a broken rules update is caught before anyone's app sees it.
+name: Check rules
+
+on:
+  push:
+    paths: ['rules/**', 'tools/check-rules.py']
+  pull_request:
+    paths: ['rules/**']
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/check-rules.py rules/rules.json

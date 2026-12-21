@@ -1,0 +1,8 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="claim" android:enabled="true" android:icon="@drawable/icon"
+        android:shortcutShortLabel="@string/sc_short" android:shortcutLongLabel="@string/sc_long">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="com.siyuan.giftclaim"
+            android:targetClass="com.siyuan.giftclaim.StartActivity"/>
+    </shortcut>
+</shortcuts>

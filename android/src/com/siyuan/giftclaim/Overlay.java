@@ -1,0 +1,89 @@
+package com.siyuan.giftclaim;
+
+import android.graphics.PixelFormat;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * The small strip on the right edge during a run: what it is doing and a 停止 button.
+ * On the RedMagic tablet in landscape the gift apps sit in a portrait window in the
+ * middle, so the right edge is empty. While a tap is sent the strip lets touches through,
+ * so it can never swallow a tap meant for an app.
+ */
+final class Overlay {
+    private final GiftService service;
+    private final WindowManager wm;
+    private LinearLayout view;
+    private TextView label;
+    private WindowManager.LayoutParams lp;
+
+    Overlay(GiftService service) {
+        this.service = service;
+        this.wm = service.getSystemService(WindowManager.class);
+    }
+
+    void show(Runnable onStop) {
+        service.main.post(() -> {
+            if (view != null) return;
+            view = new LinearLayout(service);
+            view.setOrientation(LinearLayout.VERTICAL);
+            view.setPadding(Ui.dp(service, 10), Ui.dp(service, 8), Ui.dp(service, 10), Ui.dp(service, 8));
+            view.setBackground(Ui.shape(service, 0xe6111318, Ui.AMBER, 12));
+            label = Ui.text(service, "准备中", 12, Ui.WHITE);
+            label.setMaxWidth(Ui.dp(service, 120));
+            view.addView(label);
+            TextView stop = Ui.button(service, "■ 停止", true, onStop);
+            stop.setMinHeight(Ui.dp(service, 36));
+            stop.setTextSize(13);
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            sp.topMargin = Ui.dp(service, 6);
+            view.addView(stop, sp);
+            lp = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+            lp.x = Ui.dp(service, 6);
+            try {
+                wm.addView(view, lp);
+            } catch (RuntimeException e) {
+                view = null;
+                Log.app(service, "悬浮停止条显示失败：" + e);
+            }
+        });
+    }
+
+    void status(String text) {
+        service.main.post(() -> { if (label != null) label.setText(text); });
+    }
+
+    /** true while a gesture is sent: touches go to the app below. */
+    void passThrough(boolean through) {
+        if (view == null || lp == null) return;
+        int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+        if (through) flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        if (lp.flags == flags) return;
+        lp.flags = flags;
+        view.setAlpha(through ? 0.55f : 1f);
+        try {
+            wm.updateViewLayout(view, lp);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    void hide() {
+        service.main.post(() -> {
+            if (view == null) return;
+            try {
+                wm.removeView(view);
+            } catch (RuntimeException ignored) {
+            }
+            view = null;
+            label = null;
+        });
+    }
+}

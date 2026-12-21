@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#171B21" android:pathData="M12,2H36Q46,2 46,12V36Q46,46 36,46H12Q2,46 2,36V12Q2,2 12,2Z"/>
+    <!-- gift box -->
+    <path android:fillColor="#FFB363" android:pathData="M10,19H38V25H10Z"/>
+    <path android:fillColor="#F08A3C" android:pathData="M12,25H36V39H12Z"/>
+    <path android:fillColor="#171B21" android:pathData="M22.5,19H25.5V39H22.5Z"/>
+    <!-- bow -->
+    <path android:fillColor="#FFB363" android:pathData="M24,18C20,10 13,11 15,16C16,18 20,18 24,18Z"/>
+    <path android:fillColor="#FFB363" android:pathData="M24,18C28,10 35,11 33,16C32,18 28,18 24,18Z"/>
+</vector>

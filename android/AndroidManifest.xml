@@ -1,0 +1,53 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.siyuan.giftclaim" android:versionCode="1" android:versionName="1.0.0">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+    <!-- Update check, rules update and optional diagnostics upload. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- Find the gift apps by their launcher name. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+    </queries>
+    <application android:label="@string/app_name" android:icon="@drawable/icon"
+        android:theme="@style/AppTheme" android:allowBackup="false" android:supportsRtl="true">
+
+        <activity android:name="com.siyuan.giftclaim.MainActivity" android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
+        </activity>
+
+        <!-- Desktop shortcut "一键领取": starts a run and closes at once. -->
+        <activity android:name="com.siyuan.giftclaim.StartActivity" android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity=""/>
+
+        <service android:name="com.siyuan.giftclaim.GiftService" android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService"/>
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/gift_service"/>
+        </service>
+
+        <service android:name="com.siyuan.giftclaim.GiftTile" android:exported="true"
+            android:label="@string/tile_label" android:icon="@drawable/icon"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
+
+        <provider android:name="com.siyuan.giftclaim.DiagProvider"
+            android:authorities="com.siyuan.giftclaim.diag"
+            android:exported="false" android:grantUriPermissions="true"/>
+    </application>
+</manifest>
