@@ -78,6 +78,8 @@ public class MockActivity extends Activity {
     private void home() {
         LinearLayout l = column();
         l.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        if (getIntent().getBooleanExtra("fromBanner", false)) mark("banner-opened");
+        l.addView(button("顶部按钮", () -> mark("top-button")));
         l.addView(label("礼包测试首页"));
         // An image entry with no text and no description: only reachable by tapNear from its label.
         View image = new View(this);
@@ -90,6 +92,17 @@ public class MockActivity extends Activity {
         l.addView(label("图片入口"), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         l.addView(button("同意", () -> mark("agree")));
+        l.addView(button("弹消息", () -> {
+            android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
+            nm.createNotificationChannel(new android.app.NotificationChannel("msg", "msg",
+                    android.app.NotificationManager.IMPORTANCE_HIGH));
+            nm.notify(1, new android.app.Notification.Builder(this, "msg")
+                    .setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("微信").setContentText("你好")
+                    .setContentIntent(android.app.PendingIntent.getActivity(this, 1,
+                            new Intent(this, MockActivity.class).putExtra("fromBanner", true),
+                            android.app.PendingIntent.FLAG_IMMUTABLE)).build());
+            mark("banner-posted");
+        }));
         l.addView(button("游戏礼包", () -> {
             mark("gift-entry");
             startActivity(new Intent(this, MockActivity.class).putExtra("page", "tasks"));

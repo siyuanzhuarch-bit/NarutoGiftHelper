@@ -429,6 +429,7 @@ final class Engine extends Thread {
             pause(1800);
             if (lastPkg != null && !f.foreground().contains(lastPkg)) {
                 line("返回把「" + lastApp + "」退出去了，重新打开");
+                triedClosers.clear();
                 s.launch(lastApp, lastPkgs, false);
                 inFront(lastPkg, 8000);
                 pause(3000);
@@ -500,44 +501,30 @@ final class Engine extends Thread {
         Finder.Spec row = spec(st, "row");
         Finder.Spec btn = new Finder.Spec(st.optString("btn"), st.optBoolean("btnExact", true), 0, 1);
         long start = System.currentTimeMillis(), end = start + st.optLong("timeout", 3000), lastOcr = 0;
-        float minTol = 28 * s.density();
-        Finder.Hit prevBest = null;
+        Finder.Hit prev = null;
         int settleTries = 0;
         while (true) {
             check();
             List<Finder.Hit> all = f.all();
+            Finder.Hit[] pair = pair(all, row, btn);
             long now = System.currentTimeMillis();
-            if (f.filter(all, row).isEmpty() && (now >= end || (now - start >= 1200 && now - lastOcr >= 2500))) {
+            // the row can be readable while its button is not (心悦俱乐部: 去领取 is only on the picture)
+            if (pair == null && (now >= end || (now - start >= 1200 && now - lastOcr >= 2500))) {
                 all.addAll(f.ocrHits());
                 lastOcr = System.currentTimeMillis();
+                pair = pair(all, row, btn);
             }
-            List<Finder.Hit> rows = f.filter(all, row);
-            List<Finder.Hit> btns = f.filter(all, btn);
-            Finder.Hit best = null;
-            Finder.Hit bestRow = null;
-            long bestScore = Long.MAX_VALUE;
-            for (Finder.Hit r : rows) {
-                float tol = Math.max(r.h() * 1.6f, minTol);
-                for (Finder.Hit b : btns) {
-                    int dy = Math.abs(b.cy() - r.cy());
-                    if (dy > tol) continue;
-                    long score = dy * 10000L + Math.abs(b.cx() - r.cx());
-                    if (score < bestScore) {
-                        bestScore = score;
-                        best = b;
-                        bestRow = r;
-                    }
-                }
-            }
-            if (best != null) {
-                if (!"ocr".equals(best.pkg) && (prevBest == null
-                        || Math.abs(prevBest.cx() - best.cx()) > Math.max(8, best.h() / 3)
-                        || Math.abs(prevBest.cy() - best.cy()) > Math.max(8, best.h() / 3)) && settleTries++ < 4) {
-                    prevBest = best;   // look once more before tapping: the list may still be moving
+            if (pair != null) {
+                Finder.Hit best = pair[1];
+                int tol = Math.max(8, best.h() / 3);
+                if (!"ocr".equals(best.pkg) && settleTries < 4 && (prev == null
+                        || Math.abs(prev.cx() - best.cx()) > tol || Math.abs(prev.cy() - best.cy()) > tol)) {
+                    settleTries++;
+                    prev = best;   // look once more before tapping: the list may still be moving
                     pause(350);
                     continue;
                 }
-                line("「" + bestRow.label + "」那一行：");
+                line("「" + pair[0].label + "」那一行：");
                 tapHit(best, best.cx(), best.cy());
                 pause(st.optLong("after", 1800));
                 return true;
@@ -545,6 +532,42 @@ final class Engine extends Thread {
             if (System.currentTimeMillis() >= end) return false;
             pause(400);
         }
+    }
+
+    /** The button closest to being on the same line as the row text: {row, button} or null. */
+    private Finder.Hit[] pair(List<Finder.Hit> all, Finder.Spec row, Finder.Spec btn) {
+        float minTol = 28 * s.density();
+        Finder.Hit[] best = null;
+        long bestScore = Long.MAX_VALUE;
+        List<Finder.Hit> btns = f.filter(all, btn);
+        for (Finder.Hit r : f.filter(all, row)) {
+            float tol = Math.max(Math.min(r.h() * 1.6f, 3 * minTol), minTol);
+            for (Finder.Hit b : btns) {
+                int dy = Math.abs(b.cy() - r.cy());
+                if (dy > tol) continue;
+                long score = dy * 10000L + Math.abs(b.cx() - r.cx());
+                if (score < bestScore) {
+                    bestScore = score;
+                    best = new Finder.Hit[]{r, b};
+                }
+            }
+        }
+        return best;
+    }
+
+    private List<Finder.Hit> anchors(List<Finder.Hit> all, Finder.Spec anchor, Finder.Spec ref, double tol) {
+        List<Finder.Hit> found = f.filter(all, anchor);
+        if (ref == null) return found;
+        List<Finder.Hit> refs = f.filter(all, ref), kept = new ArrayList<>();
+        for (Finder.Hit a : found) {
+            for (Finder.Hit r : refs) {
+                if (Math.abs(a.cy() - r.cy()) <= r.h() * tol) {
+                    kept.add(a);
+                    break;
+                }
+            }
+        }
+        return kept;
     }
 
     private boolean tapNear(JSONObject st) {
@@ -556,24 +579,12 @@ final class Engine extends Thread {
         while (true) {
             check();
             List<Finder.Hit> all = f.all();
+            List<Finder.Hit> anchors = anchors(all, anchor, ref, tol);
             long now = System.currentTimeMillis();
-            if (f.filter(all, anchor).isEmpty() && (now >= end || (now - start >= 1200 && now - lastOcr >= 2500))) {
+            if (anchors.isEmpty() && (now >= end || (now - start >= 1200 && now - lastOcr >= 2500))) {
                 all.addAll(f.ocrHits());
                 lastOcr = System.currentTimeMillis();
-            }
-            List<Finder.Hit> anchors = f.filter(all, anchor);
-            if (ref != null) {
-                List<Finder.Hit> refs = f.filter(all, ref);
-                List<Finder.Hit> kept = new ArrayList<>();
-                for (Finder.Hit a : anchors) {
-                    for (Finder.Hit r : refs) {
-                        if (Math.abs(a.cy() - r.cy()) <= r.h() * tol) {
-                            kept.add(a);
-                            break;
-                        }
-                    }
-                }
-                anchors = kept;
+                anchors = anchors(all, anchor, ref, tol);
             }
             if (!anchors.isEmpty()) {
                 Finder.Hit a = anchors.get(0);
@@ -736,6 +747,15 @@ final class Engine extends Thread {
         }
     }
 
+    /** A message banner (微信, QQ …) over the target would take the tap: wait for it to go, at most 8 s. */
+    private void waitForBanner(int x, int y) {
+        if (!s.bannerAt(x, y)) return;
+        line("有消息横幅挡住了要点的位置，等它消失");
+        long end = System.currentTimeMillis() + 8000;
+        while (System.currentTimeMillis() < end && s.bannerAt(x, y)) pause(400);
+        pause(300);
+    }
+
     private static String forbidden(String label) {
         for (String w : NEVER) if (label.contains(w)) return w;
         return null;
@@ -749,6 +769,7 @@ final class Engine extends Thread {
     }
 
     private void tapAt(int x, int y, String label) {
+        waitForBanner(x, y);
         String l = label.length() > 16 ? label.substring(0, 16) + "…" : label;
         line("点「" + l + "」 @" + x + "," + y);
         if (!s.tap(x, y)) line("⚠ 点击手势没有发出去（系统拒绝），重试一次");

@@ -406,7 +406,7 @@
      "op": "clearPopups",
      "t": "尊享商城",
      "exact": true,
-     "max": 4,
+     "max": 6,
      "fail": "关不掉开屏广告/弹窗，没到首页"
     },
     {
@@ -780,124 +780,127 @@
     },
     {
      "op": "scrollTo",
-     "t": "活跃度",
-     "exact": true,
-     "max": 4,
+     "t": "re:^活跃度",
+     "max": 5,
      "dir": "down",
-     "optional": true,
-     "evidence": true
-    },
-    {
-     "op": "tapNear",
-     "anchor": "60",
-     "exact": true,
-     "sameRowAs": "活跃度",
-     "rowTol": 5,
-     "pick": "rightmost",
-     "dy": -2.2,
-     "after": 1500,
-     "optional": true,
      "then": [
       {
-       "op": "if",
-       "exists": "温馨提示",
-       "timeout": 1500,
+       "op": "tapNear",
+       "anchor": "60",
+       "exact": true,
+       "sameRowAs": "re:^活跃度",
+       "rowTol": 5,
+       "pick": "rightmost",
+       "dy": -2.2,
+       "after": 1500,
+       "optional": true,
        "then": [
         {
+         "op": "if",
+         "exists": "温馨提示",
+         "timeout": 1500,
+         "then": [
+          {
+           "op": "tap",
+           "t": "确认",
+           "exact": true,
+           "timeout": 2000,
+           "after": 2000
+          }
+         ]
+        },
+        {
          "op": "tap",
-         "t": "确认",
+         "t": "我知道了",
          "exact": true,
-         "timeout": 2000,
-         "after": 2000
+         "timeout": 2500,
+         "optional": true,
+         "ok": "活跃度60宝箱已开"
         }
        ]
       },
       {
-       "op": "tap",
-       "t": "我知道了",
+       "op": "tapNear",
+       "anchor": "100",
        "exact": true,
-       "timeout": 2500,
+       "sameRowAs": "re:^活跃度",
+       "rowTol": 5,
+       "pick": "rightmost",
+       "dy": -2.2,
+       "after": 1500,
        "optional": true,
-       "ok": "活跃度60宝箱已开"
-      }
-     ],
-     "evidence": true
-    },
-    {
-     "op": "tapNear",
-     "anchor": "100",
-     "exact": true,
-     "sameRowAs": "活跃度",
-     "rowTol": 5,
-     "pick": "rightmost",
-     "dy": -2.2,
-     "after": 1500,
-     "optional": true,
-     "then": [
-      {
-       "op": "if",
-       "exists": "温馨提示",
-       "timeout": 1500,
        "then": [
         {
+         "op": "if",
+         "exists": "温馨提示",
+         "timeout": 1500,
+         "then": [
+          {
+           "op": "tap",
+           "t": "确认",
+           "exact": true,
+           "timeout": 2000,
+           "after": 2000
+          }
+         ]
+        },
+        {
          "op": "tap",
-         "t": "确认",
+         "t": "我知道了",
          "exact": true,
-         "timeout": 2000,
-         "after": 2000
+         "timeout": 2500,
+         "optional": true,
+         "ok": "活跃度100宝箱已开"
         }
        ]
       },
       {
-       "op": "tap",
-       "t": "我知道了",
+       "op": "tapNear",
+       "anchor": "40",
        "exact": true,
-       "timeout": 2500,
+       "sameRowAs": "re:^活跃度",
+       "rowTol": 5,
+       "pick": "rightmost",
+       "dy": -2.2,
+       "after": 1500,
        "optional": true,
-       "ok": "活跃度100宝箱已开"
-      }
-     ],
-     "evidence": true
-    },
-    {
-     "op": "tapNear",
-     "anchor": "40",
-     "exact": true,
-     "sameRowAs": "活跃度",
-     "rowTol": 5,
-     "pick": "rightmost",
-     "dy": -2.2,
-     "after": 1500,
-     "optional": true,
-     "then": [
-      {
-       "op": "if",
-       "exists": "温馨提示",
-       "timeout": 1500,
        "then": [
         {
+         "op": "if",
+         "exists": "温馨提示",
+         "timeout": 1500,
+         "then": [
+          {
+           "op": "tap",
+           "t": "确认",
+           "exact": true,
+           "timeout": 2000,
+           "after": 2000
+          }
+         ]
+        },
+        {
+         "op": "wait",
+         "ms": 6000
+        },
+        {
          "op": "tap",
-         "t": "确认",
+         "t": "我知道了",
          "exact": true,
-         "timeout": 2000,
-         "after": 2000
+         "timeout": 2500,
+         "optional": true,
+         "ok": "活跃度40抽奖已开"
         }
        ]
-      },
-      {
-       "op": "wait",
-       "ms": 6000
-      },
-      {
-       "op": "tap",
-       "t": "我知道了",
-       "exact": true,
-       "timeout": 2500,
-       "optional": true,
-       "ok": "活跃度40抽奖已开"
       }
      ],
-     "evidence": true
+     "else": [
+      {
+       "op": "note",
+       "msg": "没找到活跃度宝箱",
+       "level": "warn"
+      }
+     ]
     }
    ]
   }

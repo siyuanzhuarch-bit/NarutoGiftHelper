@@ -124,6 +124,29 @@ public class GiftService extends AccessibilityService {
         return new Rect(0, 0, dm.widthPixels, dm.heightPixels);
     }
 
+    /** Is a system message banner (heads-up notification) covering this point? The status bar does not count. */
+    boolean bannerAt(int x, int y) {
+        Rect sc = screen();
+        try {
+            for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM) continue;
+                Rect b = new Rect();
+                if (Build.VERSION.SDK_INT >= 33) {
+                    android.graphics.Region r = new android.graphics.Region();
+                    w.getRegionInScreen(r);
+                    if (!r.contains(x, y)) continue;
+                    b = r.getBounds();
+                } else {
+                    w.getBoundsInScreen(b);
+                }
+                if (b.contains(x, y) && b.top < sc.top + sc.height() / 4
+                        && b.height() > 60 * density() && b.height() < sc.height() * 0.6) return true;
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return false;
+    }
+
     float density() { return getResources().getDisplayMetrics().density; }
 
     // ------------------------------------------------------------------ actions

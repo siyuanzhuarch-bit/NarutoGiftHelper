@@ -45,6 +45,10 @@ if runs:
                 "chest60", "chest-confirm60", "chest-ok60"):
         need(tap in marks, f"tap landed: {tap}")
     need("chest40" not in marks and "chest100" not in marks, "only the 60 chest was tapped (rightmost/sameRow pick)")
+    bn = r1.get("banner", {})
+    print("   banner:", bn.get("status"), bn.get("notes"), [x for x in bn.get("log", []) if "横幅" in x])
+    need("banner-posted" in marks, "message banner was posted")
+    need("top-button" in marks and "banner-opened" not in marks, "tap under a message banner reached the app, not the message")
     miss = r1.get("missing", {})
     print("   missing:", miss.get("status"), miss.get("error"))
     need(miss.get("status") == "FAIL" and "这个应用不存在" in miss.get("error", ""), "missing app → FAIL with a clear reason")

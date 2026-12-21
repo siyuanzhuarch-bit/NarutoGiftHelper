@@ -247,6 +247,40 @@
    ]
   },
   {
+   "id": "banner",
+   "name": "消息横幅测试",
+   "maxSeconds": 60,
+   "steps": [
+    {
+     "op": "launch",
+     "app": "礼包测试",
+     "packages": [
+      "com.siyuan.giftmock"
+     ],
+     "wait": 3000
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3
+    },
+    {
+     "op": "tap",
+     "t": "弹消息",
+     "exact": true,
+     "after": 1200
+    },
+    {
+     "op": "tap",
+     "t": "顶部按钮",
+     "exact": true,
+     "after": 1000,
+     "ok": "顶部按钮已点"
+    }
+   ]
+  },
+  {
    "id": "slow",
    "name": "停止测试",
    "enabled": false,
