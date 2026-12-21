@@ -64,7 +64,10 @@ final class Launch {
         return true;
     }
 
+    /** Safe from any thread. */
     static void toast(Context c, String msg) {
-        Toast.makeText(c.getApplicationContext(), msg, Toast.LENGTH_LONG).show();
+        Context app = c.getApplicationContext();
+        new android.os.Handler(android.os.Looper.getMainLooper())
+                .post(() -> Toast.makeText(app, msg, Toast.LENGTH_LONG).show());
     }
 }
