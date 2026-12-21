@@ -293,12 +293,14 @@ final class Engine extends Thread {
         return true;
     }
 
-    /** Waits until the app's window is on screen. */
+    /** Waits until the app's window is on screen; a system "isn't responding" dialog gets 等待. */
     private boolean inFront(String pkg, long timeout) {
         long end = System.currentTimeMillis() + timeout;
         while (true) {
             check();
-            if (f.foreground().contains(pkg)) return true;
+            List<String> fg = f.foreground();
+            if (fg.contains(pkg)) return true;
+            if (!fg.isEmpty() && "android".equals(fg.get(0))) waitOnSystemDialog();
             if (System.currentTimeMillis() >= end) return false;
             pause(300);
         }
@@ -482,6 +484,25 @@ final class Engine extends Thread {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** Taps 等待 / Wait on a system "… isn't responding" dialog (never 关闭应用). */
+    private void waitOnSystemDialog() {
+        List<Finder.Hit> all = f.all();
+        boolean anr = false;
+        for (Finder.Hit h : all) {
+            if ("android".equals(h.pkg) && (h.label.contains("无响应") || h.label.contains("没有响应")
+                    || h.label.contains("isn'tresponding") || h.label.contains("notresponding"))) anr = true;
+        }
+        if (!anr) return;
+        for (Finder.Hit h : all) {
+            if ("android".equals(h.pkg) && (h.label.equals("等待") || h.label.equalsIgnoreCase("Wait"))) {
+                line("系统弹出「" + "无响应" + "」对话框，点「" + h.label + "」");
+                tapAt(h.cx(), h.cy(), h.label);
+                pause(1500);
+                return;
+            }
+        }
+    }
 
     private boolean tapIfPresent(Finder.Spec sp, long timeout) {
         Finder.Hit h = waitFirst(sp, timeout);

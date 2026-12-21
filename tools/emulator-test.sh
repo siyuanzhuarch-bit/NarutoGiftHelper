@@ -12,6 +12,10 @@ svc="$pkg/$pkg.GiftService"
 adb wait-for-device
 adb shell getprop ro.build.version.release | sed 's/^/Android /'
 adb shell wm size; adb shell wm density
+# the CI emulator is slow: let the launcher settle and close any "isn't responding" dialog first
+adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
+sleep 20
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 adb install -r -t "$apk" || exit 1
 adb install -r -t "$mock" || exit 1
 adb shell settings put secure enabled_accessibility_services "$svc"
