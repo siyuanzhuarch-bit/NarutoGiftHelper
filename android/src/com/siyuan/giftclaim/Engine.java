@@ -23,7 +23,14 @@ import java.util.Set;
 final class Engine extends Thread {
     static final Set<String> OPS = new HashSet<>(Arrays.asList(
             "launch", "desktop", "home", "back", "wait", "tap", "tapRow", "tapNear", "tapAll",
-            "if", "scrollTo", "swipe", "backTo", "note", "stop"));
+            "if", "scrollTo", "swipe", "backTo", "note", "stop", "clearPopups"));
+
+    /** Default words of buttons that close an ad or notice (short labels only). */
+    /** Words on ad popups that mean "this is an ad, close it" (Back closes them). */
+    static final String[] AD_CUES = {"立即前往", "立即下载", "立即体验", "马上下载", "前往下载"};
+
+    static final String[] CLOSERS = {"跳过", "关闭", "我知道了", "知道了", "以后再说", "下次再说", "稍后再说", "暂不",
+            "残忍拒绝", "不感兴趣", "取消关注"};
 
     static final class Fail extends RuntimeException {
         Fail(String m) { super(m); }
@@ -44,6 +51,8 @@ final class Engine extends Thread {
     private RunReport.Platform cur;
     private long deadline;
     private int shotNo;
+    private String lastApp, lastPkg;
+    private List<String> lastPkgs = new ArrayList<>();
 
     Engine(GiftService s, List<String> ids, String trigger) {
         super("gift-engine");
@@ -223,6 +232,10 @@ final class Engine extends Thread {
                 what = "回到「" + spec(st, "t").show() + "」";
                 ok = backTo(st);
                 break;
+            case "clearPopups":
+                what = "关掉弹窗后的「" + spec(st, "t").show() + "」";
+                ok = clearPopups(st);
+                break;
             default:
                 throw new Fail("规则里有不认识的步骤 " + op);
         }
@@ -278,6 +291,9 @@ final class Engine extends Thread {
             return false;
         }
         line("打开「" + app + "」（" + pkg + "）");
+        lastApp = app;
+        lastPkg = pkg;
+        lastPkgs = pkgs;
         long wait = st.optLong("wait", 6000);
         if (!inFront(pkg, Math.min(wait, 8000))) {
             line("「" + app + "」没有出现在前台（现在是 " + f.foreground() + "），再打开一次");
@@ -313,6 +329,8 @@ final class Engine extends Thread {
         pause(1500);
         s.pressHome();   // a second press goes to the main desktop page on most launchers
         pause(1200);
+        List<String> fg = f.foreground();
+        String launcher = fg.isEmpty() ? "" : fg.get(0);
         int pages = st.optInt("pages", 4);
         List<String> moves = new ArrayList<>();
         moves.add("");
@@ -321,10 +339,19 @@ final class Engine extends Thread {
         for (String move : moves) {
             check();
             if (!move.isEmpty()) swipe(move);
-            if (tapIfPresent(icon, 800)) return true;
-            if (tapIfPresent(folder, 500)) {
+            // the label can belong to a closed folder's preview: the tap then only opens the folder,
+            // so tap again (now on the real icon) until the launcher is gone
+            for (int k = 0; k < 3; k++) {
+                if (!tapIfPresent(icon, 800, false)) break;
+                if (leftLauncher(launcher, 4000)) return true;
+                line("还在桌面（可能只是点开了文件夹），再点一次");
+            }
+            if (tapIfPresent(folder, 500, false)) {
                 pause(1500);
-                if (tapIfPresent(icon, 2500)) return true;
+                for (int k = 0; k < 2; k++) {
+                    if (!tapIfPresent(icon, 2500, false)) break;
+                    if (leftLauncher(launcher, 4000)) return true;
+                }
                 s.pressBack();
                 pause(800);
             }
@@ -332,9 +359,85 @@ final class Engine extends Thread {
         return false;
     }
 
+    private boolean leftLauncher(String launcher, long timeout) {
+        long end = System.currentTimeMillis() + timeout;
+        while (true) {
+            check();
+            List<String> fg = f.foreground();
+            if (!fg.isEmpty() && !fg.get(0).equals(launcher)) {
+                line("已离开桌面（前台：" + fg.get(0) + "）");
+                return true;
+            }
+            if (System.currentTimeMillis() >= end) return false;
+            pause(300);
+        }
+    }
+
+    /**
+     * Gets rid of ads and notices until the marker (a word of the page we want) shows: taps a short
+     * close word (跳过/关闭/我知道了…), else presses back; reopens the app if back left it.
+     */
+    private boolean clearPopups(JSONObject st) {
+        Finder.Spec marker = spec(st, "t");
+        List<String> closers = words(st, "closers", CLOSERS);
+        List<String> cues = words(st, "adCues", AD_CUES);
+        int max = st.optInt("max", 3);
+        pause(st.optLong("timeout", 1500));
+        int closed = 0;
+        for (int i = 0; i <= max; i++) {
+            check();
+            // text behind a dimmed popup is still readable, so a visible marker alone does not prove
+            // there is no popup: look for close words and ad words first
+            List<Finder.Hit> all = f.allWithOcr();
+            Finder.Hit close = firstShort(all, closers), ad = firstShort(all, cues);
+            boolean seen = !f.filter(all, marker).isEmpty();
+            if (close == null && ad == null && seen) {
+                if (closed > 0) cur.note("关掉了 " + closed + " 个弹窗");
+                return true;
+            }
+            if (i == max) break;
+            closed++;
+            if (close != null) {
+                line("有弹窗，点「" + close.label + "」" + (close.pkg.equals("ocr") ? "（截图识别）" : ""));
+                tapAt(close.cx(), close.cy(), close.label);
+            } else if (ad != null) {
+                line("有广告弹窗（「" + ad.label + "」），按返回关掉");
+                s.pressBack();
+            } else {
+                line("还没到「" + marker.show() + "」，按返回");
+                s.pressBack();
+            }
+            pause(1800);
+            if (lastPkg != null && !f.foreground().contains(lastPkg)) {
+                line("返回把「" + lastApp + "」退出去了，重新打开");
+                s.launch(lastApp, lastPkgs, false);
+                inFront(lastPkg, 8000);
+                pause(3000);
+            }
+        }
+        return false;
+    }
+
+    private static List<String> words(JSONObject st, String key, String[] dflt) {
+        JSONArray a = st.optJSONArray(key);
+        if (a == null) return Arrays.asList(dflt);
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) out.add(a.optString(i));
+        return out;
+    }
+
+    /** A hit that is one of the words, allowing a few extra characters (跳过3, 关闭×) but not sentences. */
+    private static Finder.Hit firstShort(List<Finder.Hit> hits, List<String> words) {
+        for (Finder.Hit h : hits) {
+            for (String w : words) if (h.label.contains(w) && h.label.length() <= w.length() + 3) return h;
+        }
+        return null;
+    }
+
     private boolean tap(JSONObject st) {
         Finder.Hit h = waitFirst(spec(st, "t"), st.optLong("timeout", 5000));
         if (h == null) return false;
+        if ("ocr".equals(h.pkg)) line("（截图识别到「" + h.label + "」）");
         int x = h.cx() + (int) Math.round(st.optDouble("dx", 0) * h.h());
         int y = h.cy() + (int) Math.round(st.optDouble("dy", 0) * h.h());
         tapAt(x, y, h.label);
@@ -345,11 +448,16 @@ final class Engine extends Thread {
     private boolean tapRow(JSONObject st) {
         Finder.Spec row = spec(st, "row");
         Finder.Spec btn = new Finder.Spec(st.optString("btn"), st.optBoolean("btnExact", true), 0, 1);
-        long end = System.currentTimeMillis() + st.optLong("timeout", 3000);
+        long start = System.currentTimeMillis(), end = start + st.optLong("timeout", 3000), lastOcr = 0;
         float minTol = 28 * s.density();
         while (true) {
             check();
             List<Finder.Hit> all = f.all();
+            long now = System.currentTimeMillis();
+            if (f.filter(all, row).isEmpty() && (now >= end || (now - start >= 1200 && now - lastOcr >= 2500))) {
+                all.addAll(f.ocrHits());
+                lastOcr = System.currentTimeMillis();
+            }
             List<Finder.Hit> rows = f.filter(all, row);
             List<Finder.Hit> btns = f.filter(all, btn);
             Finder.Hit best = null;
@@ -384,10 +492,15 @@ final class Engine extends Thread {
         Finder.Spec ref = st.has("sameRowAs")
                 ? new Finder.Spec(st.optString("sameRowAs"), st.optBoolean("refExact", true), 0, 1) : null;
         double tol = st.optDouble("rowTol", 4);
-        long end = System.currentTimeMillis() + st.optLong("timeout", 3000);
+        long start = System.currentTimeMillis(), end = start + st.optLong("timeout", 3000), lastOcr = 0;
         while (true) {
             check();
             List<Finder.Hit> all = f.all();
+            long now = System.currentTimeMillis();
+            if (f.filter(all, anchor).isEmpty() && (now >= end || (now - start >= 1200 && now - lastOcr >= 2500))) {
+                all.addAll(f.ocrHits());
+                lastOcr = System.currentTimeMillis();
+            }
             List<Finder.Hit> anchors = f.filter(all, anchor);
             if (ref != null) {
                 List<Finder.Hit> refs = f.filter(all, ref);
@@ -446,7 +559,7 @@ final class Engine extends Thread {
     }
 
     private Finder.Hit firstUnseen(Finder.Spec sp, Map<String, Integer> seen, boolean guard) {
-        for (Finder.Hit h : f.find(sp)) {
+        for (Finder.Hit h : f.findAny(sp)) {
             if (!guard || !seen.containsKey(key(h))) return h;
         }
         return null;
@@ -504,19 +617,33 @@ final class Engine extends Thread {
         }
     }
 
-    private boolean tapIfPresent(Finder.Spec sp, long timeout) {
-        Finder.Hit h = waitFirst(sp, timeout);
+    private boolean tapIfPresent(Finder.Spec sp, long timeout) { return tapIfPresent(sp, timeout, true); }
+
+    private boolean tapIfPresent(Finder.Spec sp, long timeout, boolean ocr) {
+        Finder.Hit h = waitFirst(sp, timeout, ocr);
         if (h == null) return false;
         tapAt(h.cx(), h.cy(), h.label);
         return true;
     }
 
-    private Finder.Hit waitFirst(Finder.Spec sp, long timeout) {
-        long end = System.currentTimeMillis() + timeout;
+    private Finder.Hit waitFirst(Finder.Spec sp, long timeout) { return waitFirst(sp, timeout, true); }
+
+    /**
+     * Accessibility text first, polled every 0.4 s. If it has nothing, the screenshot is read too:
+     * after 1.2 s, then every 2.5 s, and once more at the end (the result is cached until the next action).
+     */
+    private Finder.Hit waitFirst(Finder.Spec sp, long timeout, boolean ocr) {
+        long start = System.currentTimeMillis(), end = start + timeout, lastOcr = 0;
         while (true) {
             check();
             List<Finder.Hit> hits = f.find(sp);
             if (!hits.isEmpty()) return hits.get(0);
+            long now = System.currentTimeMillis();
+            if (ocr && (now >= end || (now - start >= 1200 && now - lastOcr >= 2500))) {
+                hits = f.filter(f.ocrHits(), sp);
+                lastOcr = System.currentTimeMillis();
+                if (!hits.isEmpty()) return hits.get(0);
+            }
             if (System.currentTimeMillis() >= end) return null;
             pause(400);
         }

@@ -4,3 +4,4 @@ deliverables-test/
 test-out/
 *.jks
 *.idsig
+__pycache__/

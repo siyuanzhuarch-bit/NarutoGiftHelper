@@ -35,6 +35,8 @@ public class GiftService extends AccessibilityService {
     static volatile GiftService instance;
 
     final Handler main = new Handler(Looper.getMainLooper());
+    /** Goes up with every tap, swipe, back, home and app launch (the OCR cache is only good until then). */
+    volatile int actions;
     private volatile Engine engine;
     Overlay overlay;
 
@@ -141,6 +143,7 @@ public class GiftService extends AccessibilityService {
 
     /** Runs one gesture and waits for it; the overlay lets touches through meanwhile. */
     private boolean gesture(Path path, long ms) {
+        actions++;
         CountDownLatch done = new CountDownLatch(1);
         AtomicBoolean ok = new AtomicBoolean(false);
         main.post(() -> {
@@ -175,9 +178,15 @@ public class GiftService extends AccessibilityService {
         return ok.get();
     }
 
-    void pressBack() { performGlobalAction(GLOBAL_ACTION_BACK); }
+    void pressBack() {
+        actions++;
+        performGlobalAction(GLOBAL_ACTION_BACK);
+    }
 
-    void pressHome() { performGlobalAction(GLOBAL_ACTION_HOME); }
+    void pressHome() {
+        actions++;
+        performGlobalAction(GLOBAL_ACTION_HOME);
+    }
 
     void closeShade() {
         if (Build.VERSION.SDK_INT >= 31) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
@@ -207,6 +216,7 @@ public class GiftService extends AccessibilityService {
             }
         }
         if (pkg == null) return null;
+        actions++;
         Intent open = pm.getLaunchIntentForPackage(pkg);
         if (open == null) return null;
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

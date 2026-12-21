@@ -1,0 +1,9 @@
+火影礼包助手 uses, for reading text from screenshots:
+
+- PaddleOCR PP-OCRv3 Chinese text detection and recognition models (ONNX conversions
+  ch_PP-OCRv3_det_infer.onnx, ch_PP-OCRv3_rec_infer.onnx) as distributed in
+  RapidOCR (rapidocr_onnxruntime 1.2.3, https://github.com/RapidAI/RapidOCR).
+  PaddleOCR: Copyright (c) PaddlePaddle Authors. RapidOCR: Copyright RapidAI.
+  Both under the Apache License 2.0 (apache-2.0.txt).
+- ONNX Runtime 1.23.2 for Android, Copyright (c) Microsoft Corporation, MIT License
+  (onnxruntime-LICENSE.txt, onnxruntime-ThirdPartyNotices.txt).

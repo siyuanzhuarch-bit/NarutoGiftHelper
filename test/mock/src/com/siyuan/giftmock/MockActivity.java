@@ -49,6 +49,25 @@ public class MockActivity extends Activity {
         return t;
     }
 
+    /** Text drawn on a canvas: nothing for accessibility to read, only OCR can find it. */
+    private View drawn(String text, int bg, Runnable onClick) {
+        View v = new View(this) {
+            final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            protected void onDraw(android.graphics.Canvas c) {
+                c.drawColor(bg);
+                p.setColor(Color.WHITE);
+                p.setTextSize(dp(22));
+                p.setTextAlign(android.graphics.Paint.Align.CENTER);
+                c.drawText(text, getWidth() / 2f, getHeight() / 2f + dp(8), p);
+            }
+        };
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        if (onClick != null) v.setOnClickListener(x -> onClick.run());
+        return v;
+    }
+
     private Button button(String s, Runnable r) {
         Button b = new Button(this);
         b.setText(s);
@@ -75,12 +94,22 @@ public class MockActivity extends Activity {
             startActivity(new Intent(this, MockActivity.class).putExtra("page", "tasks"));
         }));
         setContentView(l);
+        // an ad popup like 掌上道聚城's: picture and button drawn, no close text; Back closes it
+        android.app.Dialog ad = new android.app.Dialog(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(drawn("荣耀再起 震撼首发", 0xff5d4037, null), new LinearLayout.LayoutParams(dp(420), dp(240)));
+        box.addView(drawn("立即前往", 0xffff9800, () -> mark("ad-clicked")), new LinearLayout.LayoutParams(dp(420), dp(70)));
+        ad.setContentView(box);
+        ad.setOnCancelListener(d -> mark("ad-closed"));
+        ad.show();
     }
 
     private void tasks() {
         ScrollView sv = new ScrollView(this);
         LinearLayout l = column();
         l.addView(label("任务列表"));
+        l.addView(drawn("签到礼包", 0xff3f51b5, () -> mark("ocr-tap")), new LinearLayout.LayoutParams(dp(260), dp(64)));
         l.addView(button("一键领取", () -> {
             mark("one-click");
             new AlertDialog.Builder(this).setMessage("领取成功").show();

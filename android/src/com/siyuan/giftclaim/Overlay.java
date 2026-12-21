@@ -18,6 +18,10 @@ final class Overlay {
     private LinearLayout view;
     private TextView label;
     private WindowManager.LayoutParams lp;
+    private volatile android.graphics.Rect where;
+
+    /** Where the strip is on screen (OCR ignores text there), or null. */
+    android.graphics.Rect rect() { return where; }
 
     Overlay(GiftService service) {
         this.service = service;
@@ -52,6 +56,7 @@ final class Overlay {
                 wm.addView(view, lp);
                 view.postDelayed(() -> {
                     if (view == null) return;
+                    measure();
                     int[] at = new int[2];
                     stop.getLocationOnScreen(at);
                     Log.app(service, "停止按钮位置 " + (at[0] + stop.getWidth() / 2) + "," + (at[1] + stop.getHeight() / 2));
@@ -64,7 +69,19 @@ final class Overlay {
     }
 
     void status(String text) {
-        service.main.post(() -> { if (label != null) label.setText(text); });
+        service.main.post(() -> {
+            if (label == null) return;
+            label.setText(text);
+            view.post(this::measure);
+        });
+    }
+
+    private void measure() {
+        if (view == null) return;
+        int[] at = new int[2];
+        view.getLocationOnScreen(at);
+        int pad = Ui.dp(service, 8);
+        where = new android.graphics.Rect(at[0] - pad, at[1] - pad, at[0] + view.getWidth() + pad, at[1] + view.getHeight() + pad);
     }
 
     /** true while a gesture is sent: touches go to the app below. */
@@ -90,6 +107,7 @@ final class Overlay {
             }
             view = null;
             label = null;
+            where = null;
         });
     }
 }

@@ -33,9 +33,10 @@ if runs:
     m = r1.get("mock", {})
     print("   mock:", m.get("status"), m.get("notes"), m.get("error"))
     need(m.get("status") == "OK", "mock platform OK")
-    for want in ("图片入口已点", "一键领取成功", "帖子已打开", "领取 3 次", "宝箱60已开"):
+    for want in ("关掉了 1 个弹窗", "截图识别点击成功", "图片入口已点", "一键领取成功", "帖子已打开", "领取 3 次", "宝箱60已开"):
         need(want in m.get("notes", []), f"note: {want}")
-    for tap in ("image", "gift-entry", "one-click", "go-detail", "detail-open", "claim1", "claim2", "claim3",
+    need("ad-clicked" not in marks, "the ad's 立即前往 was never tapped")
+    for tap in ("ad-closed", "ocr-tap", "image", "gift-entry", "one-click", "go-detail", "detail-open", "claim1", "claim2", "claim3",
                 "chest60", "chest-confirm60", "chest-ok60"):
         need(tap in marks, f"tap landed: {tap}")
     need("chest40" not in marks and "chest100" not in marks, "only the 60 chest was tapped (rightmost/sameRow pick)")

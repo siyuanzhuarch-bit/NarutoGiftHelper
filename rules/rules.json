@@ -1,183 +1,779 @@
 {
-  "version": 1,
-  "minApp": 1,
-  "updated": "2026-12-22",
-  "note": "按 2026-12-22 的录屏编写",
-  "platforms": [
+ "version": 2,
+ "minApp": 5,
+ "updated": "2026-12-22",
+ "note": "平板实测（12-22 06:43）后：截图识别、关广告弹窗、QQ 已领完、桌面文件夹",
+ "platforms": [
+  {
+   "id": "xinyue",
+   "name": "心悦俱乐部",
+   "enabled": true,
+   "maxSeconds": 180,
+   "check": {
+    "app": "心悦俱乐部",
+    "packages": []
+   },
+   "steps": [
     {
-      "id": "xinyue",
-      "name": "心悦俱乐部",
-      "enabled": true,
-      "maxSeconds": 180,
-      "check": {"app": "心悦俱乐部", "packages": []},
-      "steps": [
-        {"op": "launch", "app": "心悦俱乐部", "packages": [], "wait": 7000},
-        {"op": "tap", "t": "跳过", "region": [0, 0.3], "timeout": 1500, "optional": true},
-        {"op": "tap", "t": "游戏礼包", "exact": true, "timeout": 12000, "after": 3500,
-         "fail": "首页没找到「游戏礼包」入口"},
-        {"op": "if", "exists": "一键领取", "timeout": 8000,
-         "then": [
-           {"op": "tap", "t": "一键领取", "after": 3000},
-           {"op": "if", "exists": "领取成功", "timeout": 3000,
-            "then": [{"op": "note", "msg": "一键领取成功"}, {"op": "back"}],
-            "else": [{"op": "note", "msg": "已点一键领取，没看到成功提示", "level": "warn"}]}
-         ],
-         "else": [{"op": "note", "msg": "没有「一键领取」（今天可能已领过）", "level": "warn"}]},
-        {"op": "scrollTo", "t": "re:S忍登场", "max": 4, "optional": true,
-         "then": [
-           {"op": "tapRow", "row": "re:S忍登场", "btn": "去领取", "after": 8000, "optional": true,
-            "then": [
-              {"op": "tap", "t": "re:^(立即)?领取$", "timeout": 4000, "after": 2500,
-               "ok": "11周年S忍活动已点领取",
-               "else": [{"op": "note", "msg": "11周年S忍活动页没找到领取按钮", "level": "warn"}]},
-              {"op": "back"}
-            ]}
-         ]}
-      ]
+     "op": "launch",
+     "app": "心悦俱乐部",
+     "packages": [
+      "com.tencent.tgclub"
+     ],
+     "wait": 6000
     },
     {
-      "id": "qqbrowser",
-      "name": "QQ浏览器",
-      "enabled": true,
-      "maxSeconds": 150,
-      "check": {"app": "QQ浏览器", "packages": ["com.tencent.mtt"]},
-      "steps": [
-        {"op": "launch", "app": "QQ浏览器", "packages": ["com.tencent.mtt"], "wait": 6000},
-        {"op": "tap", "t": "游戏", "exact": true, "region": [0, 0.25], "timeout": 10000, "after": 3500,
-         "fail": "顶部没找到「游戏」频道"},
-        {"op": "tap", "t": "火影忍者", "exact": true, "region": [0, 0.55], "timeout": 4000, "after": 2500, "optional": true},
-        {"op": "tapRow", "row": "re:\\d+个礼包未领取", "btn": "去领取", "timeout": 6000, "after": 6000,
-         "else": [{"op": "note", "msg": "没有「X个礼包未领取」（今天可能已领完）", "level": "warn"}, {"op": "stop"}]},
-        {"op": "tap", "t": "福利", "exact": true, "region": [0, 0.3], "timeout": 2500, "optional": true},
-        {"op": "if", "exists": "一键领取", "timeout": 6000,
-         "then": [
-           {"op": "tap", "t": "一键领取", "after": 3000},
-           {"op": "if", "exists": "恭喜获得", "timeout": 3000,
-            "then": [{"op": "note", "msg": "一键领取成功"}, {"op": "back"}],
-            "else": [{"op": "note", "msg": "已点一键领取，没看到成功提示", "level": "warn"}]}
-         ],
-         "else": [{"op": "note", "msg": "福利页没有「一键领取」", "level": "warn"}]}
-      ]
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 4,
+     "fail": "关不掉开屏广告/弹窗，没到首页"
     },
     {
-      "id": "djc",
-      "name": "掌上道聚城",
-      "enabled": true,
-      "maxSeconds": 180,
-      "check": {"app": "掌上道聚城", "packages": ["com.tencent.djcity"]},
-      "steps": [
-        {"op": "launch", "app": "掌上道聚城", "packages": ["com.tencent.djcity"], "wait": 5000},
-        {"op": "tap", "t": "跳过", "region": [0, 0.3], "timeout": 5000, "after": 2500, "optional": true},
-        {"op": "tap", "t": "游戏礼包", "timeout": 8000, "after": 4000,
-         "else": [
-           {"op": "tapNear", "anchor": "尊享商城", "exact": true, "dx": 3.6, "dy": -7.9, "timeout": 4000, "after": 4000,
-            "fail": "首页没找到「游戏礼包」入口"}
-         ]},
-        {"op": "if", "exists": "火影忍者手游", "timeout": 4000,
-         "else": [
-           {"op": "tap", "t": "re:火影忍者", "region": [0, 0.35], "timeout": 2000, "after": 3500,
-            "else": [
-              {"op": "tapNear", "anchor": "金铲铲之战", "exact": true, "dx": 8.3, "dy": 0.6, "timeout": 2000, "after": 3500,
-               "optional": true}
-            ]},
-           {"op": "if", "exists": "火影忍者手游", "timeout": 3000,
-            "else": [{"op": "note", "msg": "没能切换到火影忍者手游", "level": "fail"}, {"op": "stop"}]}
-         ]},
-        {"op": "tap", "t": "福利礼包", "exact": true, "timeout": 2000, "optional": true},
-        {"op": "if", "exists": "一键领取", "timeout": 6000,
-         "then": [
-           {"op": "tap", "t": "一键领取", "after": 2000},
-           {"op": "if", "exists": "确认角色", "timeout": 3000,
-            "then": [{"op": "tap", "t": "领取", "exact": true, "region": [0.55, 1], "timeout": 2000, "after": 3500,
-                      "ok": "一键领取成功", "optional": true}]}
-         ],
-         "else": [{"op": "note", "msg": "没有「一键领取」（今天可能已领过）", "level": "warn"}]},
-        {"op": "tapAll", "t": "立即领取", "exact": true, "max": 3, "scroll": 3, "guard": true, "after": 2500,
-         "report": "「立即领取」点了 {n} 次",
-         "each": [
-           {"op": "if", "exists": "确认角色", "timeout": 2500,
-            "then": [{"op": "tap", "t": "领取", "exact": true, "region": [0.55, 1], "timeout": 2000, "after": 3000, "optional": true}]}
-         ]}
-      ]
+     "op": "tap",
+     "t": "游戏礼包",
+     "exact": true,
+     "region": [
+      0,
+      0.45
+     ],
+     "timeout": 6000,
+     "after": 3500,
+     "fail": "首页没找到「游戏礼包」入口"
     },
     {
-      "id": "fuli",
-      "name": "福利站小程序",
-      "enabled": true,
-      "maxSeconds": 300,
-      "check": {"app": "微信", "packages": ["com.tencent.mm"]},
-      "steps": [
-        {"op": "desktop", "folder": "文件夹", "icon": "火影忍者手游情报社", "pages": 4,
-         "fail": "桌面上没找到「火影忍者手游情报社」（应在「文件夹」里）"},
-        {"op": "wait", "ms": 8000},
-        {"op": "tap", "t": "福利站", "exact": true, "region": [0.85, 1], "timeout": 15000, "after": 4000,
-         "fail": "小程序底部没找到「福利站」"},
-        {"op": "if", "exists": "一键签到", "timeout": 5000,
-         "then": [
-           {"op": "tap", "t": "一键签到", "after": 2500},
-           {"op": "tap", "t": "我知道了", "exact": true, "timeout": 3000, "optional": true},
-           {"op": "note", "msg": "签到成功"}
-         ],
+     "op": "if",
+     "exists": "一键领取",
+     "timeout": 8000,
+     "then": [
+      {
+       "op": "tap",
+       "t": "一键领取",
+       "after": 3000
+      },
+      {
+       "op": "if",
+       "exists": "领取成功",
+       "timeout": 3000,
+       "then": [
+        {
+         "op": "note",
+         "msg": "一键领取成功"
+        },
+        {
+         "op": "back"
+        }
+       ],
+       "else": [
+        {
+         "op": "note",
+         "msg": "已点一键领取，没看到成功提示",
+         "level": "warn"
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "op": "note",
+       "msg": "没有「一键领取」（今天可能已领过）",
+       "level": "warn"
+      }
+     ]
+    },
+    {
+     "op": "scrollTo",
+     "t": "re:S忍登场",
+     "max": 4,
+     "optional": true,
+     "then": [
+      {
+       "op": "tapRow",
+       "row": "re:S忍登场",
+       "btn": "去领取",
+       "after": 8000,
+       "optional": true,
+       "then": [
+        {
+         "op": "tap",
+         "t": "re:^(立即)?领取$",
+         "timeout": 4000,
+         "after": 2500,
+         "ok": "11周年S忍活动已点领取",
          "else": [
-           {"op": "if", "exists": "今日已签", "timeout": 500,
-            "then": [{"op": "note", "msg": "今天已签过"}],
-            "else": [{"op": "note", "msg": "没找到「一键签到」", "level": "warn"}]}
-         ]},
-
-        {"op": "scrollTo", "t": "今日浏览1个帖子", "max": 5, "optional": true,
-         "then": [
-           {"op": "tapRow", "row": "今日浏览1个帖子", "btn": "去完成", "after": 4000, "optional": true,
-            "then": [
-              {"op": "tap", "t": "re:【.+】", "timeout": 5000, "after": 5000, "optional": true,
-               "then": [{"op": "back", "after": 2500}]},
-              {"op": "backTo", "t": "福利站", "exact": true, "region": [0, 0.15], "tab": "福利站", "tabRegion": [0.85, 1],
-               "fail": "看完帖子回不到福利站"}
-            ]}
-         ]},
-        {"op": "scrollTo", "t": "今日查看活动日历", "max": 5, "optional": true,
-         "then": [
-           {"op": "tapRow", "row": "今日查看活动日历", "btn": "去完成", "after": 4500, "optional": true,
-            "then": [
-              {"op": "back", "after": 2500},
-              {"op": "backTo", "t": "福利站", "exact": true, "region": [0, 0.15], "tab": "福利站", "tabRegion": [0.85, 1],
-               "fail": "看完活动日历回不到福利站"}
-            ]}
-         ]},
-        {"op": "scrollTo", "t": "今日查看壁纸站", "max": 5, "optional": true,
-         "then": [
-           {"op": "tapRow", "row": "今日查看壁纸站", "btn": "去完成", "after": 4500, "optional": true,
-            "then": [
-              {"op": "back", "after": 2500},
-              {"op": "backTo", "t": "福利站", "exact": true, "region": [0, 0.15], "tab": "福利站", "tabRegion": [0.85, 1],
-               "fail": "看完壁纸站回不到福利站"}
-            ]}
-         ]},
-
-        {"op": "scrollTo", "t": "活跃任务", "max": 4, "dir": "down", "optional": true},
-        {"op": "tapAll", "t": "领取", "exact": true, "max": 15, "scroll": 2, "after": 1600,
-         "report": "活跃任务领取 {n} 次"},
-
-        {"op": "scrollTo", "t": "活跃度", "exact": true, "max": 5, "dir": "down", "optional": true},
-        {"op": "tapNear", "anchor": "60", "exact": true, "sameRowAs": "活跃度", "rowTol": 5, "pick": "rightmost", "dy": -2.2, "after": 1500, "optional": true,
-         "then": [
-           {"op": "if", "exists": "温馨提示", "timeout": 1500,
-            "then": [{"op": "tap", "t": "确认", "exact": true, "timeout": 2000, "after": 2000}]},
-           {"op": "tap", "t": "我知道了", "exact": true, "timeout": 2500, "optional": true, "ok": "活跃度60宝箱已开"}
-         ]},
-        {"op": "tapNear", "anchor": "100", "exact": true, "sameRowAs": "活跃度", "rowTol": 5, "pick": "rightmost", "dy": -2.2, "after": 1500, "optional": true,
-         "then": [
-           {"op": "if", "exists": "温馨提示", "timeout": 1500,
-            "then": [{"op": "tap", "t": "确认", "exact": true, "timeout": 2000, "after": 2000}]},
-           {"op": "tap", "t": "我知道了", "exact": true, "timeout": 2500, "optional": true, "ok": "活跃度100宝箱已开"}
-         ]},
-        {"op": "tapNear", "anchor": "40", "exact": true, "sameRowAs": "活跃度", "rowTol": 5, "pick": "rightmost", "dy": -2.2, "after": 1500, "optional": true,
-         "then": [
-           {"op": "if", "exists": "温馨提示", "timeout": 1500,
-            "then": [{"op": "tap", "t": "确认", "exact": true, "timeout": 2000, "after": 2000}]},
-           {"op": "wait", "ms": 6000},
-           {"op": "tap", "t": "我知道了", "exact": true, "timeout": 2500, "optional": true, "ok": "活跃度40抽奖已开"}
-         ]}
-      ]
+          {
+           "op": "note",
+           "msg": "11周年S忍活动页没找到领取按钮",
+           "level": "warn"
+          }
+         ]
+        },
+        {
+         "op": "back"
+        }
+       ]
+      }
+     ]
     }
-  ]
+   ]
+  },
+  {
+   "id": "qqbrowser",
+   "name": "QQ浏览器",
+   "enabled": true,
+   "maxSeconds": 150,
+   "check": {
+    "app": "QQ浏览器",
+    "packages": [
+     "com.tencent.mtt"
+    ]
+   },
+   "steps": [
+    {
+     "op": "launch",
+     "app": "QQ浏览器",
+     "packages": [
+      "com.tencent.mtt"
+     ],
+     "wait": 6000
+    },
+    {
+     "op": "tap",
+     "t": "游戏",
+     "exact": true,
+     "region": [
+      0,
+      0.25
+     ],
+     "timeout": 10000,
+     "after": 3500,
+     "fail": "顶部没找到「游戏」频道"
+    },
+    {
+     "op": "tap",
+     "t": "火影忍者",
+     "exact": true,
+     "region": [
+      0,
+      0.55
+     ],
+     "timeout": 4000,
+     "after": 2500,
+     "optional": true
+    },
+    {
+     "op": "tapRow",
+     "row": "re:\\d+个礼包未领取",
+     "btn": "去领取",
+     "timeout": 6000,
+     "after": 6000,
+     "else": [
+      {
+       "op": "note",
+       "msg": "没有「X个礼包未领取」，今天已领完"
+      },
+      {
+       "op": "stop"
+      }
+     ]
+    },
+    {
+     "op": "if",
+     "exists": "暂无可领取礼包",
+     "timeout": 2000,
+     "then": [
+      {
+       "op": "note",
+       "msg": "今天没有可领的礼包了（已领完）"
+      },
+      {
+       "op": "back"
+      },
+      {
+       "op": "stop"
+      }
+     ]
+    },
+    {
+     "op": "if",
+     "exists": "恭喜获得",
+     "timeout": 1000,
+     "then": [
+      {
+       "op": "note",
+       "msg": "领取成功"
+      },
+      {
+       "op": "back"
+      }
+     ]
+    },
+    {
+     "op": "tap",
+     "t": "福利",
+     "exact": true,
+     "region": [
+      0,
+      0.3
+     ],
+     "timeout": 2500,
+     "optional": true
+    },
+    {
+     "op": "if",
+     "exists": "一键领取",
+     "timeout": 5000,
+     "then": [
+      {
+       "op": "tap",
+       "t": "一键领取",
+       "after": 3000
+      },
+      {
+       "op": "if",
+       "exists": "恭喜获得",
+       "timeout": 3000,
+       "then": [
+        {
+         "op": "note",
+         "msg": "一键领取成功"
+        },
+        {
+         "op": "back"
+        }
+       ],
+       "else": [
+        {
+         "op": "if",
+         "exists": "暂无可领取礼包",
+         "timeout": 1000,
+         "then": [
+          {
+           "op": "note",
+           "msg": "今天没有可领的礼包了（已领完）"
+          },
+          {
+           "op": "back"
+          }
+         ],
+         "else": [
+          {
+           "op": "note",
+           "msg": "已点一键领取，没看到结果提示",
+           "level": "warn"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "op": "note",
+       "msg": "福利页没有「一键领取」",
+       "level": "warn"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "djc",
+   "name": "掌上道聚城",
+   "enabled": true,
+   "maxSeconds": 180,
+   "check": {
+    "app": "掌上道聚城",
+    "packages": [
+     "com.tencent.djcity"
+    ]
+   },
+   "steps": [
+    {
+     "op": "launch",
+     "app": "掌上道聚城",
+     "packages": [
+      "com.tencent.djcity"
+     ],
+     "wait": 5000
+    },
+    {
+     "op": "clearPopups",
+     "t": "尊享商城",
+     "exact": true,
+     "max": 4,
+     "fail": "关不掉开屏广告/弹窗，没到首页"
+    },
+    {
+     "op": "tap",
+     "t": "游戏礼包",
+     "timeout": 8000,
+     "after": 4000,
+     "else": [
+      {
+       "op": "tapNear",
+       "anchor": "尊享商城",
+       "exact": true,
+       "dx": 3.6,
+       "dy": -7.9,
+       "timeout": 4000,
+       "after": 4000,
+       "fail": "首页没找到「游戏礼包」入口"
+      }
+     ]
+    },
+    {
+     "op": "if",
+     "exists": "火影忍者手游",
+     "timeout": 4000,
+     "else": [
+      {
+       "op": "tap",
+       "t": "re:火影忍者",
+       "region": [
+        0,
+        0.35
+       ],
+       "timeout": 2000,
+       "after": 3500,
+       "else": [
+        {
+         "op": "tapNear",
+         "anchor": "金铲铲之战",
+         "exact": true,
+         "dx": 8.3,
+         "dy": 0.6,
+         "timeout": 2000,
+         "after": 3500,
+         "optional": true
+        }
+       ]
+      },
+      {
+       "op": "if",
+       "exists": "火影忍者手游",
+       "timeout": 3000,
+       "else": [
+        {
+         "op": "note",
+         "msg": "没能切换到火影忍者手游",
+         "level": "fail"
+        },
+        {
+         "op": "stop"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "tap",
+     "t": "福利礼包",
+     "exact": true,
+     "timeout": 2000,
+     "optional": true
+    },
+    {
+     "op": "if",
+     "exists": "一键领取",
+     "timeout": 6000,
+     "then": [
+      {
+       "op": "tap",
+       "t": "一键领取",
+       "after": 2000
+      },
+      {
+       "op": "if",
+       "exists": "确认角色",
+       "timeout": 3000,
+       "then": [
+        {
+         "op": "tap",
+         "t": "领取",
+         "exact": true,
+         "region": [
+          0.55,
+          1
+         ],
+         "timeout": 2000,
+         "after": 3500,
+         "ok": "一键领取成功",
+         "optional": true
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "op": "note",
+       "msg": "没有「一键领取」（今天可能已领过）",
+       "level": "warn"
+      }
+     ]
+    },
+    {
+     "op": "tapAll",
+     "t": "立即领取",
+     "exact": true,
+     "max": 3,
+     "scroll": 3,
+     "guard": true,
+     "after": 2500,
+     "report": "「立即领取」点了 {n} 次",
+     "each": [
+      {
+       "op": "if",
+       "exists": "确认角色",
+       "timeout": 2500,
+       "then": [
+        {
+         "op": "tap",
+         "t": "领取",
+         "exact": true,
+         "region": [
+          0.55,
+          1
+         ],
+         "timeout": 2000,
+         "after": 3000,
+         "optional": true
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fuli",
+   "name": "福利站小程序",
+   "enabled": true,
+   "maxSeconds": 300,
+   "check": {
+    "app": "微信",
+    "packages": [
+     "com.tencent.mm"
+    ]
+   },
+   "steps": [
+    {
+     "op": "desktop",
+     "folder": "文件夹",
+     "icon": "火影忍者手游情报社",
+     "pages": 4,
+     "fail": "桌面上没找到「火影忍者手游情报社」（应在「文件夹」里）"
+    },
+    {
+     "op": "wait",
+     "ms": 8000
+    },
+    {
+     "op": "tap",
+     "t": "福利站",
+     "exact": true,
+     "region": [
+      0.85,
+      1
+     ],
+     "timeout": 15000,
+     "after": 4000,
+     "fail": "小程序底部没找到「福利站」"
+    },
+    {
+     "op": "if",
+     "exists": "一键签到",
+     "timeout": 5000,
+     "then": [
+      {
+       "op": "tap",
+       "t": "一键签到",
+       "after": 2500
+      },
+      {
+       "op": "tap",
+       "t": "我知道了",
+       "exact": true,
+       "timeout": 3000,
+       "optional": true
+      },
+      {
+       "op": "note",
+       "msg": "签到成功"
+      }
+     ],
+     "else": [
+      {
+       "op": "if",
+       "exists": "今日已签",
+       "timeout": 500,
+       "then": [
+        {
+         "op": "note",
+         "msg": "今天已签过"
+        }
+       ],
+       "else": [
+        {
+         "op": "note",
+         "msg": "没找到「一键签到」",
+         "level": "warn"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "scrollTo",
+     "t": "今日浏览1个帖子",
+     "max": 5,
+     "optional": true,
+     "then": [
+      {
+       "op": "tapRow",
+       "row": "今日浏览1个帖子",
+       "btn": "去完成",
+       "after": 4000,
+       "optional": true,
+       "then": [
+        {
+         "op": "tap",
+         "t": "re:【.+】",
+         "timeout": 5000,
+         "after": 5000,
+         "optional": true,
+         "then": [
+          {
+           "op": "back",
+           "after": 2500
+          }
+         ]
+        },
+        {
+         "op": "backTo",
+         "t": "福利站",
+         "exact": true,
+         "region": [
+          0,
+          0.15
+         ],
+         "tab": "福利站",
+         "tabRegion": [
+          0.85,
+          1
+         ],
+         "fail": "看完帖子回不到福利站"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "scrollTo",
+     "t": "今日查看活动日历",
+     "max": 5,
+     "optional": true,
+     "then": [
+      {
+       "op": "tapRow",
+       "row": "今日查看活动日历",
+       "btn": "去完成",
+       "after": 4500,
+       "optional": true,
+       "then": [
+        {
+         "op": "back",
+         "after": 2500
+        },
+        {
+         "op": "backTo",
+         "t": "福利站",
+         "exact": true,
+         "region": [
+          0,
+          0.15
+         ],
+         "tab": "福利站",
+         "tabRegion": [
+          0.85,
+          1
+         ],
+         "fail": "看完活动日历回不到福利站"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "scrollTo",
+     "t": "今日查看壁纸站",
+     "max": 5,
+     "optional": true,
+     "then": [
+      {
+       "op": "tapRow",
+       "row": "今日查看壁纸站",
+       "btn": "去完成",
+       "after": 4500,
+       "optional": true,
+       "then": [
+        {
+         "op": "back",
+         "after": 2500
+        },
+        {
+         "op": "backTo",
+         "t": "福利站",
+         "exact": true,
+         "region": [
+          0,
+          0.15
+         ],
+         "tab": "福利站",
+         "tabRegion": [
+          0.85,
+          1
+         ],
+         "fail": "看完壁纸站回不到福利站"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "scrollTo",
+     "t": "活跃任务",
+     "max": 4,
+     "dir": "down",
+     "optional": true
+    },
+    {
+     "op": "tapAll",
+     "t": "领取",
+     "exact": true,
+     "max": 15,
+     "scroll": 2,
+     "after": 1600,
+     "report": "活跃任务领取 {n} 次"
+    },
+    {
+     "op": "scrollTo",
+     "t": "活跃度",
+     "exact": true,
+     "max": 5,
+     "dir": "down",
+     "optional": true
+    },
+    {
+     "op": "tapNear",
+     "anchor": "60",
+     "exact": true,
+     "sameRowAs": "活跃度",
+     "rowTol": 5,
+     "pick": "rightmost",
+     "dy": -2.2,
+     "after": 1500,
+     "optional": true,
+     "then": [
+      {
+       "op": "if",
+       "exists": "温馨提示",
+       "timeout": 1500,
+       "then": [
+        {
+         "op": "tap",
+         "t": "确认",
+         "exact": true,
+         "timeout": 2000,
+         "after": 2000
+        }
+       ]
+      },
+      {
+       "op": "tap",
+       "t": "我知道了",
+       "exact": true,
+       "timeout": 2500,
+       "optional": true,
+       "ok": "活跃度60宝箱已开"
+      }
+     ]
+    },
+    {
+     "op": "tapNear",
+     "anchor": "100",
+     "exact": true,
+     "sameRowAs": "活跃度",
+     "rowTol": 5,
+     "pick": "rightmost",
+     "dy": -2.2,
+     "after": 1500,
+     "optional": true,
+     "then": [
+      {
+       "op": "if",
+       "exists": "温馨提示",
+       "timeout": 1500,
+       "then": [
+        {
+         "op": "tap",
+         "t": "确认",
+         "exact": true,
+         "timeout": 2000,
+         "after": 2000
+        }
+       ]
+      },
+      {
+       "op": "tap",
+       "t": "我知道了",
+       "exact": true,
+       "timeout": 2500,
+       "optional": true,
+       "ok": "活跃度100宝箱已开"
+      }
+     ]
+    },
+    {
+     "op": "tapNear",
+     "anchor": "40",
+     "exact": true,
+     "sameRowAs": "活跃度",
+     "rowTol": 5,
+     "pick": "rightmost",
+     "dy": -2.2,
+     "after": 1500,
+     "optional": true,
+     "then": [
+      {
+       "op": "if",
+       "exists": "温馨提示",
+       "timeout": 1500,
+       "then": [
+        {
+         "op": "tap",
+         "t": "确认",
+         "exact": true,
+         "timeout": 2000,
+         "after": 2000
+        }
+       ]
+      },
+      {
+       "op": "wait",
+       "ms": 6000
+      },
+      {
+       "op": "tap",
+       "t": "我知道了",
+       "exact": true,
+       "timeout": 2500,
+       "optional": true,
+       "ok": "活跃度40抽奖已开"
+      }
+     ]
+    }
+   ]
+  }
+ ]
 }

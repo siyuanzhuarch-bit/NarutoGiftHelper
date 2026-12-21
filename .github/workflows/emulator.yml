@@ -41,7 +41,7 @@ jobs:
         run: |
           mkdir -p .build-tools
           bash test/mock/build.sh "$PWD/deliverables-test"
-          GIFT_OUT="$PWD/deliverables-test" GIFT_RULES="$PWD/test/mock-rules.json" GIFT_DEBUGGABLE=1 \
+          GIFT_ABIS="x86_64" GIFT_OUT="$PWD/deliverables-test" GIFT_RULES="$PWD/test/mock-rules.json" GIFT_DEBUGGABLE=1 \
             GIFT_KEYSTORE="$PWD/.build-tools/test.jks" bash android/build-apk.sh
 
       - name: Enable KVM

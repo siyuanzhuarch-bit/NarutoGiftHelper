@@ -4,13 +4,21 @@ import android.graphics.Rect;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 
+import android.graphics.Bitmap;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 
 /**
  * Reads the text on screen from every app window (popups first, our own strip excluded)
  * and matches it against a target: plain text (contains), exact text, or "re:" regex.
+ * When an app does not expose its text (心悦俱乐部 and 掌上道聚城 home pages, ad popups), the
+ * screenshot is read with OCR instead; those hits carry the package "ocr".
  */
 final class Finder {
     /** One piece of text on screen and where it is. */
@@ -68,6 +76,89 @@ final class Finder {
     static String norm(CharSequence s) {
         if (s == null) return "";
         return s.toString().replaceAll("[\\s\\u200b\\u00a0]+", "");
+    }
+
+    /** OCR text also loses the punctuation it tends to invent around words (「游戏礼包，」 → 游戏礼包). */
+    static String ocrNorm(String s) {
+        return norm(s).replaceAll("[，,。.、：:；;！!？?「」『』【】\\[\\]()（）<>《》\"'“”‘’…|>■□]+", "");
+    }
+
+    // ------------------------------------------------------------------ OCR fallback
+
+    private static volatile Ocr ocr;
+    private static volatile String ocrError;
+    private List<Hit> ocrCache;
+    private long ocrAt;
+    private int ocrVersion = -1;
+    long ocrMillis;
+
+    /** Loads the OCR models once per process (about 13 MB, about a second). */
+    static synchronized Ocr ocr(android.content.Context c) {
+        if (ocr != null || ocrError != null) return ocr;
+        try {
+            byte[] det = asset(c, "ocr/det.onnx"), rec = asset(c, "ocr/rec.onnx");
+            List<String> labels = Arrays.asList(new String(asset(c, "ocr/labels.txt"), StandardCharsets.UTF_8).split("\n", -1));
+            if (!labels.isEmpty() && labels.get(labels.size() - 1).isEmpty()) labels = labels.subList(0, labels.size() - 1);
+            ocr = new Ocr(det, rec, labels, Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors())));
+            Log.app(c, "OCR 已加载（" + labels.size() + " 个字）");
+        } catch (Throwable t) {
+            ocrError = String.valueOf(t);
+            Log.app(c, "OCR 加载失败，只用无障碍读字：" + t);
+        }
+        return ocr;
+    }
+
+    private static byte[] asset(android.content.Context c, String name) throws Exception {
+        try (InputStream in = c.getAssets().open(name)) {
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+            return b.toByteArray();
+        }
+    }
+
+    /** Text read from a screenshot; cached until the next tap/swipe/back (or 1.5 s). Empty if unavailable. */
+    List<Hit> ocrHits() {
+        int v = service.actions;
+        if (ocrCache != null && v == ocrVersion && System.currentTimeMillis() - ocrAt < 1500) return ocrCache;
+        List<Hit> out = new ArrayList<>();
+        Ocr engine = ocr(service);
+        if (engine == null) return out;
+        Bitmap shot = service.screenshot();
+        if (shot == null) return out;
+        try {
+            long t0 = System.currentTimeMillis();
+            int w = shot.getWidth(), h = shot.getHeight();
+            int[] px = new int[w * h];
+            shot.getPixels(px, 0, w, 0, 0, w, h);
+            android.graphics.Rect strip = service.overlay == null ? null : service.overlay.rect();
+            for (Ocr.Text t : engine.read(px, w, h)) {
+                Rect r = new Rect(t.x1, t.y1, t.x2, t.y2);
+                if (strip != null && strip.contains(r.centerX(), r.centerY())) continue;   // our own 停止 strip
+                String label = ocrNorm(t.label);
+                if (!label.isEmpty()) out.add(new Hit(label, r, "ocr"));
+            }
+            ocrMillis = System.currentTimeMillis() - t0;
+        } catch (Throwable t) {
+            Log.app(service, "OCR 出错：" + t);
+        }
+        ocrCache = out;
+        ocrAt = System.currentTimeMillis();
+        ocrVersion = v;
+        return out;
+    }
+
+    /** Accessibility first; if it has nothing for this target, the screenshot. */
+    List<Hit> findAny(Spec spec) {
+        List<Hit> hits = find(spec);
+        return hits.isEmpty() ? filter(ocrHits(), spec) : hits;
+    }
+
+    List<Hit> allWithOcr() {
+        List<Hit> all = all();
+        all.addAll(ocrHits());
+        return all;
     }
 
     /** Every visible piece of text, top window first. */
@@ -176,6 +267,13 @@ final class Finder {
                 b.append("……其余省略\n");
                 break;
             }
+        }
+        List<Hit> o = ocrHits();
+        b.append("== 截图识别（OCR）").append(o.size()).append(" 条，用时 ").append(ocrMillis).append(" ms\n");
+        for (Hit h : o) {
+            b.append(h.label.length() > 40 ? h.label.substring(0, 40) + "…" : h.label)
+                    .append("  @").append(h.cx()).append(',').append(h.cy())
+                    .append(" (").append(h.r.width()).append('x').append(h.r.height()).append(")\n");
         }
         return b.toString();
     }

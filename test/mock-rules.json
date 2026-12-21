@@ -1,63 +1,229 @@
 {
-  "version": 999,
-  "minApp": 1,
-  "updated": "test",
-  "note": "emulator test rules for the mock app",
-  "platforms": [
+ "version": 999,
+ "minApp": 5,
+ "updated": "test",
+ "note": "emulator test rules for the mock app",
+ "platforms": [
+  {
+   "id": "mock",
+   "name": "礼包测试",
+   "maxSeconds": 150,
+   "check": {
+    "app": "礼包测试",
+    "packages": [
+     "com.siyuan.giftmock"
+    ]
+   },
+   "steps": [
     {
-      "id": "mock",
-      "name": "礼包测试",
-      "maxSeconds": 150,
-      "check": {"app": "礼包测试", "packages": ["com.siyuan.giftmock"]},
-      "steps": [
-        {"op": "launch", "app": "礼包测试", "packages": ["com.siyuan.giftmock"], "wait": 3000},
-        {"op": "tapNear", "anchor": "图片入口", "exact": true, "dy": -3.0, "after": 1000, "ok": "图片入口已点", "fail": "没找到图片入口的文字"},
-        {"op": "tap", "t": "游戏礼包", "exact": true, "after": 2500, "fail": "没找到游戏礼包"},
-        {"op": "if", "exists": "一键领取", "timeout": 5000,
+     "op": "launch",
+     "app": "礼包测试",
+     "packages": [
+      "com.siyuan.giftmock"
+     ],
+     "wait": 3000
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3,
+     "fail": "关不掉广告弹窗"
+    },
+    {
+     "op": "tapNear",
+     "anchor": "图片入口",
+     "exact": true,
+     "dy": -3.0,
+     "after": 1000,
+     "ok": "图片入口已点",
+     "fail": "没找到图片入口的文字"
+    },
+    {
+     "op": "tap",
+     "t": "游戏礼包",
+     "exact": true,
+     "after": 2500,
+     "fail": "没找到游戏礼包"
+    },
+    {
+     "op": "tap",
+     "t": "签到礼包",
+     "exact": true,
+     "timeout": 4000,
+     "after": 1000,
+     "ok": "截图识别点击成功",
+     "fail": "截图识别没找到签到礼包"
+    },
+    {
+     "op": "if",
+     "exists": "一键领取",
+     "timeout": 5000,
+     "then": [
+      {
+       "op": "tap",
+       "t": "一键领取",
+       "after": 1500
+      },
+      {
+       "op": "if",
+       "exists": "领取成功",
+       "timeout": 3000,
+       "then": [
+        {
+         "op": "note",
+         "msg": "一键领取成功"
+        },
+        {
+         "op": "back"
+        }
+       ],
+       "else": [
+        {
+         "op": "note",
+         "msg": "没看到领取成功",
+         "level": "warn"
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "op": "note",
+       "msg": "没有一键领取",
+       "level": "warn"
+      }
+     ]
+    },
+    {
+     "op": "scrollTo",
+     "t": "今日浏览1个帖子",
+     "max": 3,
+     "dir": "down",
+     "optional": true,
+     "then": [
+      {
+       "op": "tapRow",
+       "row": "今日浏览1个帖子",
+       "btn": "去完成",
+       "after": 2500,
+       "then": [
+        {
+         "op": "if",
+         "exists": "帖子详情",
+         "timeout": 3000,
          "then": [
-           {"op": "tap", "t": "一键领取", "after": 1500},
-           {"op": "if", "exists": "领取成功", "timeout": 3000,
-            "then": [{"op": "note", "msg": "一键领取成功"}, {"op": "back"}],
-            "else": [{"op": "note", "msg": "没看到领取成功", "level": "warn"}]}
+          {
+           "op": "note",
+           "msg": "帖子已打开"
+          }
+         ]
+        },
+        {
+         "op": "back",
+         "after": 2000
+        },
+        {
+         "op": "backTo",
+         "t": "任务列表",
+         "exact": true,
+         "region": [
+          0,
+          0.3
          ],
-         "else": [{"op": "note", "msg": "没有一键领取", "level": "warn"}]},
-        {"op": "scrollTo", "t": "今日浏览1个帖子", "max": 3, "dir": "down", "optional": true,
-         "then": [
-           {"op": "tapRow", "row": "今日浏览1个帖子", "btn": "去完成", "after": 2500,
-            "then": [
-              {"op": "if", "exists": "帖子详情", "timeout": 3000, "then": [{"op": "note", "msg": "帖子已打开"}]},
-              {"op": "back", "after": 2000},
-              {"op": "backTo", "t": "任务列表", "exact": true, "region": [0, 0.3], "max": 3, "fail": "回不到任务列表"}
-            ]}
-         ]},
-        {"op": "tapAll", "t": "领取", "exact": true, "max": 6, "scroll": 5, "after": 1000, "report": "领取 {n} 次"},
-        {"op": "scrollTo", "t": "活跃度", "exact": true, "max": 4, "optional": true},
-        {"op": "tapNear", "anchor": "60", "exact": true, "sameRowAs": "活跃度", "rowTol": 5, "pick": "rightmost", "dy": -1.8,
-         "after": 1500, "fail": "没找到60宝箱",
-         "then": [
-           {"op": "if", "exists": "温馨提示", "timeout": 2000,
-            "then": [{"op": "tap", "t": "确认", "exact": true, "timeout": 2000, "after": 1500}]},
-           {"op": "tap", "t": "我知道了", "exact": true, "timeout": 2500, "ok": "宝箱60已开", "optional": true}
-         ]}
-      ]
+         "max": 3,
+         "fail": "回不到任务列表"
+        }
+       ]
+      }
+     ]
     },
     {
-      "id": "missing",
-      "name": "不存在的应用",
-      "maxSeconds": 60,
-      "steps": [
-        {"op": "launch", "app": "这个应用不存在", "packages": ["com.example.nothere"]}
-      ]
+     "op": "tapAll",
+     "t": "领取",
+     "exact": true,
+     "max": 6,
+     "scroll": 5,
+     "after": 1000,
+     "report": "领取 {n} 次"
     },
     {
-      "id": "slow",
-      "name": "停止测试",
-      "enabled": false,
-      "maxSeconds": 120,
-      "steps": [
-        {"op": "launch", "app": "礼包测试", "packages": ["com.siyuan.giftmock"], "wait": 2000},
-        {"op": "wait", "ms": 60000}
-      ]
+     "op": "scrollTo",
+     "t": "活跃度",
+     "exact": true,
+     "max": 4,
+     "optional": true
+    },
+    {
+     "op": "tapNear",
+     "anchor": "60",
+     "exact": true,
+     "sameRowAs": "活跃度",
+     "rowTol": 5,
+     "pick": "rightmost",
+     "dy": -1.8,
+     "after": 1500,
+     "fail": "没找到60宝箱",
+     "then": [
+      {
+       "op": "if",
+       "exists": "温馨提示",
+       "timeout": 2000,
+       "then": [
+        {
+         "op": "tap",
+         "t": "确认",
+         "exact": true,
+         "timeout": 2000,
+         "after": 1500
+        }
+       ]
+      },
+      {
+       "op": "tap",
+       "t": "我知道了",
+       "exact": true,
+       "timeout": 2500,
+       "ok": "宝箱60已开",
+       "optional": true
+      }
+     ]
     }
-  ]
+   ]
+  },
+  {
+   "id": "missing",
+   "name": "不存在的应用",
+   "maxSeconds": 60,
+   "steps": [
+    {
+     "op": "launch",
+     "app": "这个应用不存在",
+     "packages": [
+      "com.example.nothere"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "slow",
+   "name": "停止测试",
+   "enabled": false,
+   "maxSeconds": 120,
+   "steps": [
+    {
+     "op": "launch",
+     "app": "礼包测试",
+     "packages": [
+      "com.siyuan.giftmock"
+     ],
+     "wait": 2000
+    },
+    {
+     "op": "wait",
+     "ms": 60000
+    }
+   ]
+  }
+ ]
 }

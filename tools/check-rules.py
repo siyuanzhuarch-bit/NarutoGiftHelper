@@ -13,11 +13,12 @@ OPS = {
     "launch": ["app"], "desktop": ["icon"], "home": [], "back": [], "wait": ["ms"],
     "tap": ["t"], "tapRow": ["row", "btn"], "tapNear": ["anchor"], "tapAll": ["t"],
     "if": ["exists"], "scrollTo": ["t"], "swipe": [], "backTo": ["t"], "note": ["msg"], "stop": [],
+    "clearPopups": ["t"],
 }
 KNOWN = {"op", "t", "exact", "region", "timeout", "after", "optional", "fail", "ok", "then", "else", "each",
          "app", "packages", "wait", "fresh", "homeFirst", "icon", "folder", "pages", "ms", "row", "btn", "btnExact",
          "anchor", "sameRowAs", "refExact", "rowTol", "pick", "dx", "dy", "max", "scroll", "guard", "report",
-         "dir", "times", "exists", "not", "tab", "tabRegion", "msg", "level", "evidence"}
+         "dir", "times", "exists", "not", "tab", "tabRegion", "msg", "level", "evidence", "closers", "adCues"}
 TEXT_KEYS = ("t", "row", "anchor", "exists", "sameRowAs", "tab", "btn")
 errors = []
 
