@@ -65,6 +65,10 @@ jobs:
           tag="v${version}"
           note="火影礼包助手 ${version}（${GITHUB_SHA::7}，构建 ${GITHUB_RUN_ID}）。直接下载 NarutoGiftHelper.apk 安装；签名不变时可覆盖安装。"
           if gh release view "$tag" > /dev/null 2>&1; then
+            if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
+              echo "::error::${tag} 已经发布过。改了代码请先在 AndroidManifest.xml 里升 versionCode 和 versionName，不覆盖已发布的版本。"
+              exit 1
+            fi
             gh release upload "$tag" deliverables/*.apk deliverables/SHA256SUMS.txt --clobber
             gh release edit "$tag" --notes "$note" --latest
           else
