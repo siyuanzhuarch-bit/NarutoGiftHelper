@@ -68,6 +68,12 @@ public class MainActivity extends Activity {
         super.onResume();
         refresh();
         Net.dailyCheck(this, () -> runOnUiThread(this::refresh));
+        if (Net.uploadConfigured(this) && Net.pendingCount(this) > 0) {
+            new Thread(() -> {
+                Net.uploadPending(this);
+                runOnUiThread(this::refresh);
+            }, "diag-retry").start();
+        }
     }
 
     private void handleIntent(Intent intent) {
@@ -181,15 +187,18 @@ public class MainActivity extends Activity {
         Ui.add(sc, a, 10);
         LinearLayout b = Ui.row(this);
         Ui.addWeighted(b, Ui.button(this, "更新领取规则", false, this::updateRules), 1, 0);
-        Ui.addWeighted(b, Ui.button(this, "诊断上传设置", false, this::showUploadSettings), 1, 8);
+        Ui.addWeighted(b, Ui.button(this, "自动上传设置", false, this::showUploadSettings), 1, 8);
         Ui.add(sc, b, 8);
         LinearLayout c = Ui.row(this);
         Ui.addWeighted(c, Ui.button(this, "使用说明", false, this::showHelp), 1, 0);
         Ui.addWeighted(c, Ui.button(this, "恢复内置规则", false, this::resetRules), 1, 8);
         Ui.add(sc, c, 8);
+        String up = p.getString(Prefs.UPLOAD_LAST, "");
         Ui.add(sc, Ui.text(this, Net.uploadConfigured(this)
-                ? "出问题时会自动把报告和截图传到你的私有仓库，我和 GPT 都能直接看。"
-                : "出问题时截图和屏幕文字会自动存在手机里。点「发诊断包」发给我，或在「诊断上传设置」里填 token 自动上传。", 12, Ui.MUTED), 10);
+                ? "自动上传已开启。上次：" + (up.isEmpty() ? "还没有" : up)
+                        + (Net.pendingCount(this) > 0 ? "（还有 " + Net.pendingCount(this) + " 次等待补传）" : "")
+                : "出问题时截图和屏幕文字会自动存在设备里。点「发诊断包」发给我，或在「自动上传设置」里打开。", 12,
+                up.startsWith("❌") ? Ui.RED : Ui.MUTED), 10);
         Ui.add(root, sc, 14);
     }
 
@@ -389,44 +398,80 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         int pad = Ui.dp(this, 20);
         box.setPadding(pad, Ui.dp(this, 8), pad, 0);
-        box.addView(Ui.text(this, "可选。填了以后，运行出问题时会自动把报告和截图传到你的私有仓库，Claude 和 GPT 都能直接看，你不用手动发。token 只存在这台手机上。", 13, Ui.MUTED));
+        box.addView(Ui.text(this, "填好后，每次运行完都会把报告（出问题时还有截图）传到你的私有仓库，Claude 和 GPT 直接看，你不用手动发。token 只存在这台设备上。\n\n"
+                + "① 点「建私有仓库」，名字保持 NarutoGiftHelper-diag，选 Private，勾上 Add a README，创建。\n"
+                + "② 点「生成 token」：Repository access 选 Only select repositories → 选这个仓库；Permissions 里 Contents 选 Read and write；有效期选最长；生成后复制。\n"
+                + "③ 粘贴到下面，点「保存并测试」。", 13, Ui.MUTED));
+        LinearLayout links = Ui.row(this);
+        Ui.addWeighted(links, Ui.button(this, "① 建私有仓库", false,
+                () -> open("https://github.com/new?name=NarutoGiftHelper-diag&visibility=private")), 1, 0);
+        Ui.addWeighted(links, Ui.button(this, "② 生成 token", false,
+                () -> open("https://github.com/settings/personal-access-tokens/new")), 1, 8);
+        Ui.add(box, links, 10);
         EditText token = new EditText(this);
-        token.setHint(p.getString(Prefs.TOKEN, "").isEmpty() ? "粘贴 GitHub token（github_pat_…）" : "已保存（留空不改）");
+        token.setHint(p.getString(Prefs.TOKEN, "").isEmpty() ? "③ 粘贴 token（github_pat_…）" : "已保存（留空不改）");
         token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         Ui.add(box, token, 10);
         EditText repo = new EditText(this);
         repo.setText(p.getString(Prefs.DIAG_REPO, Prefs.DEFAULT_DIAG_REPO));
         repo.setSingleLine(true);
-        Ui.add(box, Ui.text(this, "上传到哪个仓库（建议私有）", 12, Ui.MUTED), 8);
+        Ui.add(box, Ui.text(this, "上传到哪个仓库（必须是私有）", 12, Ui.MUTED), 8);
         Ui.add(box, repo, 2);
         CheckBox auto = new CheckBox(this);
-        auto.setText("出问题时自动上传");
+        auto.setText("自动上传");
         auto.setChecked(p.getBoolean(Prefs.AUTO_UPLOAD, true));
         Ui.add(box, auto, 6);
+        CheckBox onlyProblems = new CheckBox(this);
+        onlyProblems.setText("只在出问题时上传");
+        onlyProblems.setChecked(p.getBoolean(Prefs.UPLOAD_PROBLEMS_ONLY, false));
+        Ui.add(box, onlyProblems, 0);
+        Ui.add(box, Ui.text(this, "上次上传：" + p.getString(Prefs.UPLOAD_LAST, "还没有")
+                + (Net.pendingCount(this) > 0 ? "\n等待补传：" + Net.pendingCount(this) + " 次运行" : ""), 12, Ui.MUTED), 6);
         Runnable save = () -> {
             SharedPreferences.Editor e = p.edit();
             String t = token.getText().toString().trim();
             if (!t.isEmpty()) e.putString(Prefs.TOKEN, t);
-            e.putString(Prefs.DIAG_REPO, repo.getText().toString().trim().isEmpty()
-                    ? Prefs.DEFAULT_DIAG_REPO : repo.getText().toString().trim());
-            e.putBoolean(Prefs.AUTO_UPLOAD, auto.isChecked()).apply();
+            String r = repo.getText().toString().trim();
+            e.putString(Prefs.DIAG_REPO, r.isEmpty() ? Prefs.DEFAULT_DIAG_REPO : r);
+            e.putBoolean(Prefs.AUTO_UPLOAD, auto.isChecked())
+                    .putBoolean(Prefs.UPLOAD_PROBLEMS_ONLY, onlyProblems.isChecked()).apply();
         };
-        dialog().setTitle("诊断上传设置").setView(box)
-                .setPositiveButton("保存", (d, w) -> {
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        dialog().setTitle("自动上传诊断").setView(sv)
+                .setPositiveButton("保存并测试", (d, w) -> {
                     save.run();
-                    refresh();
-                })
-                .setNeutralButton("保存并测试", (d, w) -> {
-                    save.run();
+                    Launch.toast(this, "正在测试…");
                     new Thread(() -> {
                         String msg = Net.testToken(this);
-                        runOnUiThread(() -> dialog().setTitle("测试结果").setMessage(msg).setPositiveButton("好", null).show());
+                        runOnUiThread(() -> {
+                            refresh();
+                            AlertDialog.Builder b2 = dialog().setTitle("测试结果").setMessage(msg).setPositiveButton("好", null);
+                            RunReport last = RunReport.last(this);
+                            if (msg.startsWith("✅") && last != null) {
+                                b2.setNeutralButton("顺便上传上次报告", (d2, w2) -> uploadNow(last));
+                            }
+                            b2.show();
+                        });
                     }).start();
                 })
-                .setNegativeButton("清除 token", (d, w) -> {
+                .setNeutralButton("清除 token", (d, w) -> {
                     p.edit().remove(Prefs.TOKEN).apply();
                     refresh();
-                }).show();
+                })
+                .setNegativeButton("取消", null).show();
+    }
+
+    private void uploadNow(RunReport r) {
+        Launch.toast(this, "正在上传…");
+        new Thread(() -> {
+            String msg = Net.upload(this, r);
+            Prefs.of(this).edit().putString(Prefs.UPLOAD_LAST, (msg.startsWith("已上传") ? "✅ " : "❌ ") + Log.now() + " " + msg).apply();
+            runOnUiThread(() -> {
+                refresh();
+                dialog().setTitle("上传").setMessage(msg).setPositiveButton("好", null).show();
+            });
+        }).start();
     }
 
     private void showHelp() {

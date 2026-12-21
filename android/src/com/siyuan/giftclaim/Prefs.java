@@ -12,6 +12,9 @@ final class Prefs {
     static final String TOKEN = "github_token";
     static final String DIAG_REPO = "diag_repo";
     static final String AUTO_UPLOAD = "auto_upload";
+    static final String UPLOAD_PROBLEMS_ONLY = "upload_problems_only";
+    static final String UPLOAD_PENDING = "upload_pending";
+    static final String UPLOAD_LAST = "upload_last";
     static final String LAST_CHECK = "last_online_check";
     static final String UPDATE_TAG = "update_tag";
     static final String UPDATE_URL = "update_url";

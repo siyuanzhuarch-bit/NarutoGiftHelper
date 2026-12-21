@@ -134,27 +134,68 @@ final class Net {
         return p.getBoolean(Prefs.AUTO_UPLOAD, true) && !p.getString(Prefs.TOKEN, "").isEmpty();
     }
 
-    /** After a run with a problem: report + evidence to the private repo, if a token is saved. */
+    /**
+     * After every run (or only runs with a problem, if the user chose that): report + evidence to the
+     * private repo. A failed upload stays pending and is retried the next time the app opens.
+     */
     static void uploadAsync(Context c, RunReport r) {
-        if (!uploadConfigured(c) || RunReport.OK.equals(r.overall())) return;
-        new Thread(() -> Log.app(c, "上传诊断：" + upload(c, r)), "diag-upload").start();
+        if (!uploadConfigured(c)) return;
+        if (Prefs.of(c).getBoolean(Prefs.UPLOAD_PROBLEMS_ONLY, false) && RunReport.OK.equals(r.overall())) return;
+        addPending(c, r.id);
+        new Thread(() -> uploadPending(c), "diag-upload").start();
+    }
+
+    /** Uploads every pending run (oldest first); called after a run and when the app opens. */
+    static synchronized void uploadPending(Context c) {
+        if (!uploadConfigured(c)) return;
+        java.util.Set<String> pending = new java.util.TreeSet<>(Prefs.of(c).getStringSet(Prefs.UPLOAD_PENDING, new java.util.HashSet<>()));
+        if (pending.isEmpty()) return;
+        for (RunReport r : RunReport.history(c)) {
+            if (!pending.contains(String.valueOf(r.id))) continue;
+            String msg = upload(c, r);
+            boolean ok = msg.startsWith("已上传");
+            Log.app(c, "上传诊断：" + msg);
+            Prefs.of(c).edit().putString(Prefs.UPLOAD_LAST, (ok ? "✅ " : "❌ ") + Log.now() + " " + msg).apply();
+            if (!ok) return;          // keep it pending; try again next time
+            removePending(c, r.id);
+        }
+        // runs no longer in history cannot be uploaded any more
+        Prefs.of(c).edit().putStringSet(Prefs.UPLOAD_PENDING, new java.util.HashSet<>()).apply();
+    }
+
+    private static synchronized void addPending(Context c, long id) {
+        java.util.Set<String> s = new java.util.HashSet<>(Prefs.of(c).getStringSet(Prefs.UPLOAD_PENDING, new java.util.HashSet<>()));
+        s.add(String.valueOf(id));
+        Prefs.of(c).edit().putStringSet(Prefs.UPLOAD_PENDING, s).apply();
+    }
+
+    private static synchronized void removePending(Context c, long id) {
+        java.util.Set<String> s = new java.util.HashSet<>(Prefs.of(c).getStringSet(Prefs.UPLOAD_PENDING, new java.util.HashSet<>()));
+        s.remove(String.valueOf(id));
+        Prefs.of(c).edit().putStringSet(Prefs.UPLOAD_PENDING, s).apply();
+    }
+
+    static int pendingCount(Context c) {
+        return Prefs.of(c).getStringSet(Prefs.UPLOAD_PENDING, new java.util.HashSet<>()).size();
     }
 
     static String upload(Context c, RunReport r) {
         SharedPreferences p = Prefs.of(c);
         String token = p.getString(Prefs.TOKEN, "");
-        String repo = p.getString(Prefs.DIAG_REPO, Prefs.DEFAULT_DIAG_REPO);
+        String repo = repo(c);
         if (token.isEmpty()) return "没有填写 token";
         String day = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA).format(new java.util.Date(r.start));
-        String dir = "runs/" + day + "/" + r.id + "/";
+        String dir = "runs/" + day + "/" + r.id + "-" + r.overall() + "/";
         try {
-            put(token, repo, dir + "report.md", r.full(c).getBytes(StandardCharsets.UTF_8), "run " + r.id);
-            put(token, repo, dir + "report.json", r.json().toString(2).getBytes(StandardCharsets.UTF_8), "run " + r.id);
+            int n = 0;
+            put(token, repo, dir + "report.md", r.full(c).getBytes(StandardCharsets.UTF_8), "运行报告 " + r.when() + " " + r.overall());
+            n++;
+            put(token, repo, dir + "report.json", r.json().toString(2).getBytes(StandardCharsets.UTF_8), "运行报告 " + r.when());
+            n++;
             File[] files = Diag.runDir(c, r.id).listFiles();
-            int n = 2;
             if (files != null) {
                 for (File f : files) {
-                    put(token, repo, dir + "evidence/" + f.getName(), readAll(f), "run " + r.id);
+                    put(token, repo, dir + "evidence/" + f.getName(), readAll(f), "证据 " + r.when() + " " + f.getName());
                     n++;
                 }
             }
@@ -164,21 +205,42 @@ final class Net {
         }
     }
 
+    static String repo(Context c) {
+        String r = Prefs.of(c).getString(Prefs.DIAG_REPO, Prefs.DEFAULT_DIAG_REPO).trim();
+        return r.replaceFirst("^https?://github\\.com/", "").replaceFirst("\\.git$", "").replaceAll("/+$", "");
+    }
+
+    /** Checks the token can READ and WRITE the repo by writing a small file (the usual mistake is read-only). */
     static String testToken(Context c) {
         SharedPreferences p = Prefs.of(c);
-        String repo = p.getString(Prefs.DIAG_REPO, Prefs.DEFAULT_DIAG_REPO);
+        String repo = repo(c);
+        String token = p.getString(Prefs.TOKEN, "");
+        if (token.isEmpty()) return "还没有填写 token";
         try {
-            Reply r = http("GET", "https://api.github.com/repos/" + repo, p.getString(Prefs.TOKEN, ""), null);
-            if (r.status == 200) return "token 可用，能访问 " + repo;
-            if (r.status == 401) return "token 无效或已过期";
-            if (r.status == 404) return "找不到仓库 " + repo + "，或 token 没有这个仓库的权限";
-            return "检查失败（" + r.status + "）";
+            Reply r = http("GET", "https://api.github.com/repos/" + repo, token, null);
+            if (r.status == 401) return "❌ token 无效或已过期，请重新生成";
+            if (r.status == 404) return "❌ 找不到仓库 " + repo + "。检查仓库名，或在 token 的 Repository access 里选上这个仓库";
+            if (r.status != 200) return "❌ 读取仓库失败（" + r.status + "）";
+            if (!new JSONObject(r.body).optBoolean("private", false)) {
+                return "⚠️ " + repo + " 是公开仓库。截图里有你的账号信息，请改成私有仓库再用";
+            }
+            put(token, repo, "test/连接测试-" + System.currentTimeMillis() + ".txt",
+                    ("火影礼包助手连接测试 " + Log.now()).getBytes(StandardCharsets.UTF_8), "连接测试");
+            p.edit().putString(Prefs.UPLOAD_LAST, "✅ " + Log.now() + " 测试写入成功").apply();
+            return "✅ 一切正常：能读也能写入 " + repo + "\n以后每次运行完都会自动上传报告。";
         } catch (Exception e) {
-            return "检查失败：" + e.getMessage();
+            String m = String.valueOf(e.getMessage());
+            if (m.startsWith("403")) return "❌ token 只能读不能写。到 token 设置里把 Contents 改成 Read and write";
+            return "❌ 写入失败：" + m;
         }
     }
 
     private static void put(String token, String repo, String path, byte[] data, String msg) throws Exception {
+        put(token, repo, path, data, msg, null);
+    }
+
+    /** branch null = the repo's default branch (the app always uses that; tests use a throwaway branch). */
+    static void put(String token, String repo, String path, byte[] data, String msg, String branch) throws Exception {
         StringBuilder enc = new StringBuilder();
         for (String part : path.split("/")) {
             if (enc.length() > 0) enc.append('/');
@@ -187,7 +249,9 @@ final class Net {
         JSONObject body = new JSONObject();
         body.put("message", msg);
         body.put("content", Base64.encodeToString(data, Base64.NO_WRAP));
+        if (branch != null) body.put("branch", branch);
         Reply r = http("PUT", "https://api.github.com/repos/" + repo + "/contents/" + enc, token, body.toString());
+        if (r.status == 422 && r.body.contains("sha")) return;   // already there from an earlier try
         if (r.status != 201 && r.status != 200) {
             throw new Exception(r.status + " " + new JSONObject(r.body.isEmpty() ? "{}" : r.body).optString("message"));
         }

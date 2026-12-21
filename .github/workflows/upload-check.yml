@@ -1,0 +1,41 @@
+# Checks the app's own upload code (Net.java) against real GitHub: write text + binary to a throwaway
+# branch with the workflow token, read back byte for byte, retry an existing file, delete the branch.
+# (替身计时器 1.9.8 used the same kind of check before its uploads went to the tablet.)
+name: Upload check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main', 'fix/**']
+    paths: ['android/src/com/siyuan/giftclaim/Net.java', 'test/upload/**', '.github/workflows/upload-check.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android framework classes for the JVM (Robolectric android-all, real org.json and Base64)
+        run: curl -fsSL -o android-all.jar https://repo1.maven.org/maven2/org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar
+      - name: Compile the app sources + the check
+        run: |
+          mkdir -p cls
+          java -jar tools/dependencies/ecj-3.40.0.jar -source 8 -target 8 -encoding UTF-8 -proc:none -nowarn \
+            -cp android-all.jar -d cls $(find android/src -name '*.java') test/upload/UploadCheck.java
+      - name: Upload to a throwaway branch and read back
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch="upload-check-${GITHUB_RUN_ID}"
+          git push origin "HEAD:refs/heads/${branch}"
+          java -cp cls:android-all.jar com.siyuan.giftclaim.UploadCheck "$GITHUB_REPOSITORY" "$branch"
+      - name: Delete the throwaway branch
+        if: always()
+        run: git push origin --delete "upload-check-${GITHUB_RUN_ID}" || true
