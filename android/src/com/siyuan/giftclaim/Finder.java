@@ -135,6 +135,11 @@ final class Finder {
             }
         } catch (RuntimeException ignored) {
         }
+        if (out.isEmpty()) {
+            // the window list can be empty for a moment while an app opens: use the active window
+            AccessibilityNodeInfo root = service.getRootInActiveWindow();
+            if (root != null && !self.equals(String.valueOf(root.getPackageName()))) out.add(String.valueOf(root.getPackageName()));
+        }
         return out;
     }
 

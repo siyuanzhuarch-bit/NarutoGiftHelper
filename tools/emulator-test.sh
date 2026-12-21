@@ -34,6 +34,14 @@ wait_runs() {  # wait until history has $1 runs, max $2 seconds
   return 1
 }
 
+vol() { adb shell dumpsys audio | grep -A12 "STREAM_MUSIC" | grep -m1 -oE "streamVolume:[0-9]+|Current: [^ ]*[0-9]+" ; }
+echo "== volume key reach check (helper idle)"
+echo "music volume before: $(vol)"
+adb emu event send EV_KEY:KEY_VOLUMEDOWN:1; sleep 0.2; adb emu event send EV_KEY:KEY_VOLUMEDOWN:0; sleep 2
+echo "after emulator key: $(vol)"
+adb shell input keyevent KEYCODE_VOLUME_DOWN; sleep 2
+echo "after shell keyevent: $(vol)"
+
 adb logcat -c
 echo "== run 1: mock + missing"
 adb shell am start -n $pkg/.StartActivity
@@ -49,8 +57,7 @@ adb emu event send EV_KEY:KEY_VOLUMEDOWN:1 || echo "adb emu failed"
 sleep 0.2
 adb emu event send EV_KEY:KEY_VOLUMEDOWN:0 || true
 sleep 2
-adb shell dumpsys input | grep -iE "volume|KeyEvent" | head -5
-adb shell getevent -lp 2>/dev/null | grep -B3 -i "KEY_VOLUMEDOWN" | head -8
+echo "music volume after the key during the run: $(vol)"
 wait_runs 2 60 || echo "run 2 did not stop in time"
 sleep 3; adb exec-out screencap -p > "$out/after-run2.png"
 
