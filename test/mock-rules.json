@@ -1,6 +1,6 @@
 {
  "version": 999,
- "minApp": 5,
+ "minApp": 6,
  "updated": "test",
  "note": "emulator test rules for the mock app",
  "platforms": [
@@ -54,6 +54,20 @@
      "after": 1000,
      "ok": "截图识别点击成功",
      "fail": "截图识别没找到签到礼包"
+    },
+    {
+     "op": "tap",
+     "t": "显示游戏",
+     "exact": true,
+     "after": 50
+    },
+    {
+     "op": "tap",
+     "t": "火影忍者",
+     "exact": true,
+     "timeout": 3000,
+     "after": 800,
+     "ok": "选中了正确的游戏"
     },
     {
      "op": "if",
@@ -202,6 +216,33 @@
      "packages": [
       "com.example.nothere"
      ]
+    }
+   ]
+  },
+  {
+   "id": "safety",
+   "name": "安全测试",
+   "maxSeconds": 60,
+   "steps": [
+    {
+     "op": "launch",
+     "app": "礼包测试",
+     "packages": [
+      "com.siyuan.giftmock"
+     ],
+     "wait": 3000
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3
+    },
+    {
+     "op": "tap",
+     "t": "同意",
+     "exact": true,
+     "timeout": 3000
     }
    ]
   },

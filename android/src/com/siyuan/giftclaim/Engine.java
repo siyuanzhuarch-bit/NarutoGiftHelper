@@ -26,6 +26,12 @@ final class Engine extends Thread {
             "if", "scrollTo", "swipe", "backTo", "note", "stop", "clearPopups"));
 
     /** Default words of buttons that close an ad or notice (short labels only). */
+    /**
+     * Never tapped, whatever a rule says: consent, money, downloads (QQ浏览器 12-22: a shifted tap
+     * opened another game, whose page then asked to share game data).
+     */
+    static final String[] NEVER = {"同意", "授权", "允许", "充值", "支付", "购买", "下载", "安装", "开通", "立即前往", "立即体验"};
+
     /** Words on ad popups that mean "this is an ad, close it" (Back closes them). */
     static final String[] AD_CUES = {"立即前往", "立即下载", "立即体验", "马上下载", "前往下载"};
 
@@ -246,11 +252,13 @@ final class Engine extends Thread {
         }
         if (st.has("else")) {
             line("没找到 " + what);
+            if (st.optBoolean("evidence")) evidence("miss", "没找到 " + what);
             exec(st.optJSONArray("else"));
             return;
         }
         if (st.optBoolean("optional")) {
             line("跳过（没找到 " + what + "）");
+            if (st.optBoolean("evidence")) evidence("miss", "没找到 " + what);
             return;
         }
         throw new Fail(st.optString("fail", "没找到 " + what));
@@ -384,6 +392,7 @@ final class Engine extends Thread {
         int max = st.optInt("max", 3);
         pause(st.optLong("timeout", 1500));
         int closed = 0;
+        List<Finder.Hit> triedClosers = new ArrayList<>();
         for (int i = 0; i <= max; i++) {
             check();
             // text behind a dimmed popup is still readable, so a visible marker alone does not prove
@@ -397,9 +406,19 @@ final class Engine extends Thread {
             }
             if (i == max) break;
             closed++;
+            boolean triedHere = false;
             if (close != null) {
+                for (Finder.Hit t : triedClosers) {
+                    if (Math.abs(t.cx() - close.cx()) < 40 && Math.abs(t.cy() - close.cy()) < 40) triedHere = true;
+                }
+            }
+            if (close != null && !triedHere) {
                 line("有弹窗，点「" + close.label + "」" + (close.pkg.equals("ocr") ? "（截图识别）" : ""));
+                triedClosers.add(close);
                 tapAt(close.cx(), close.cy(), close.label);
+            } else if (close != null) {
+                line("点「" + close.label + "」没反应，按返回关掉");
+                s.pressBack();
             } else if (ad != null) {
                 line("有广告弹窗（「" + ad.label + "」），按返回关掉");
                 s.pressBack();
@@ -434,13 +453,45 @@ final class Engine extends Thread {
         return null;
     }
 
+    /** Looks again until the target stays put (lists and tab rows can still be rearranging). */
+    private Finder.Hit settle(Finder.Spec sp, Finder.Hit h) {
+        if ("ocr".equals(h.pkg)) return h;
+        for (int i = 0; i < 4; i++) {
+            pause(350);
+            Finder.Hit again = nearest(f.find(sp), h);
+            if (again == null) return h;
+            int tol = Math.max(8, h.h() / 3);
+            if (Math.abs(again.cx() - h.cx()) <= tol && Math.abs(again.cy() - h.cy()) <= tol) return again;
+            line("「" + h.label + "」还在移动（" + h.cx() + "," + h.cy() + " → " + again.cx() + "," + again.cy() + "），等它停下");
+            h = again;
+        }
+        return h;
+    }
+
+    private static Finder.Hit nearest(List<Finder.Hit> hits, Finder.Hit to) {
+        Finder.Hit best = null;
+        long bd = Long.MAX_VALUE;
+        for (Finder.Hit x : hits) {
+            if (!x.label.equals(to.label)) continue;
+            long d = (long) (x.cx() - to.cx()) * (x.cx() - to.cx()) + (long) (x.cy() - to.cy()) * (x.cy() - to.cy());
+            if (d < bd) {
+                bd = d;
+                best = x;
+            }
+        }
+        if (best == null && !hits.isEmpty()) best = hits.get(0);
+        return best;
+    }
+
     private boolean tap(JSONObject st) {
-        Finder.Hit h = waitFirst(spec(st, "t"), st.optLong("timeout", 5000));
+        Finder.Spec tsp = spec(st, "t");
+        Finder.Hit h = waitFirst(tsp, st.optLong("timeout", 5000));
         if (h == null) return false;
+        h = settle(tsp, h);
         if ("ocr".equals(h.pkg)) line("（截图识别到「" + h.label + "」）");
         int x = h.cx() + (int) Math.round(st.optDouble("dx", 0) * h.h());
         int y = h.cy() + (int) Math.round(st.optDouble("dy", 0) * h.h());
-        tapAt(x, y, h.label);
+        tapHit(h, x, y);
         pause(st.optLong("after", 1500));
         return true;
     }
@@ -450,6 +501,8 @@ final class Engine extends Thread {
         Finder.Spec btn = new Finder.Spec(st.optString("btn"), st.optBoolean("btnExact", true), 0, 1);
         long start = System.currentTimeMillis(), end = start + st.optLong("timeout", 3000), lastOcr = 0;
         float minTol = 28 * s.density();
+        Finder.Hit prevBest = null;
+        int settleTries = 0;
         while (true) {
             check();
             List<Finder.Hit> all = f.all();
@@ -477,8 +530,15 @@ final class Engine extends Thread {
                 }
             }
             if (best != null) {
+                if (!"ocr".equals(best.pkg) && (prevBest == null
+                        || Math.abs(prevBest.cx() - best.cx()) > Math.max(8, best.h() / 3)
+                        || Math.abs(prevBest.cy() - best.cy()) > Math.max(8, best.h() / 3)) && settleTries++ < 4) {
+                    prevBest = best;   // look once more before tapping: the list may still be moving
+                    pause(350);
+                    continue;
+                }
                 line("「" + bestRow.label + "」那一行：");
-                tapAt(best.cx(), best.cy(), best.label);
+                tapHit(best, best.cx(), best.cy());
                 pause(st.optLong("after", 1800));
                 return true;
             }
@@ -538,6 +598,7 @@ final class Engine extends Thread {
         int scroll = st.optInt("scroll", 0);
         boolean guard = st.optBoolean("guard", false);
         Map<String, Integer> seen = new HashMap<>();
+        Map<String, Integer> rows = new HashMap<>();
         int count = 0;
         for (int i = 0; i < max; i++) {
             check();
@@ -548,7 +609,19 @@ final class Engine extends Thread {
             }
             if (h == null) break;
             if (guard) seen.put(key(h), 1);
-            tapAt(h.cx(), h.cy(), h.label);
+            String row = rowText(h);
+            String rk = row + "@" + key(h);
+            if (rows.containsKey(rk)) {
+                line("「" + h.label + "」（" + row + "）点过一次还在原处，不再点");
+                seen.put(key(h), 1);
+                guard = true;
+                i--;
+                if (rows.size() > max) break;
+                continue;
+            }
+            rows.put(rk, 1);
+            line("这一行：" + (row.isEmpty() ? "（没读到行文字）" : row));
+            tapHit(h, h.cx(), h.cy());
             count++;
             pause(st.optLong("after", 1500));
             exec(st.optJSONArray("each"));
@@ -566,6 +639,20 @@ final class Engine extends Thread {
     }
 
     private static String key(Finder.Hit h) { return h.label + "@" + (h.cy() / Math.max(8, h.h())); }
+
+    /** The other text on the same line as a button, e.g. 「今日签到 +10」 for its 领取. */
+    private String rowText(Finder.Hit b) {
+        StringBuilder sb = new StringBuilder();
+        List<Finder.Hit> all = "ocr".equals(b.pkg) ? f.ocrHits() : f.all();
+        for (Finder.Hit x : all) {
+            if (x == b || x.label.equals(b.label) && Math.abs(x.cx() - b.cx()) < 4) continue;
+            if (Math.abs(x.cy() - b.cy()) <= Math.max(b.h(), x.h()) * 0.6 && x.cx() < b.cx()) {
+                if (sb.length() > 0) sb.append(' ');
+                sb.append(x.label.length() > 16 ? x.label.substring(0, 16) : x.label);
+            }
+        }
+        return sb.toString();
+    }
 
     private boolean scrollTo(JSONObject st) {
         Finder.Spec sp = spec(st, "t");
@@ -649,6 +736,18 @@ final class Engine extends Thread {
         }
     }
 
+    private static String forbidden(String label) {
+        for (String w : NEVER) if (label.contains(w)) return w;
+        return null;
+    }
+
+    /** Taps a piece of text that was found on screen: refused if it is consent/money/download. */
+    private void tapHit(Finder.Hit h, int x, int y) {
+        String bad = forbidden(h.label);
+        if (bad != null) throw new Fail("为了安全没有点「" + h.label + "」（含「" + bad + "」）");
+        tapAt(x, y, h.label);
+    }
+
     private void tapAt(int x, int y, String label) {
         String l = label.length() > 16 ? label.substring(0, 16) + "…" : label;
         line("点「" + l + "」 @" + x + "," + y);
@@ -659,6 +758,21 @@ final class Engine extends Thread {
     }
 
     private void swipe(String dir) {
+        String before = signature();
+        doSwipe(dir);
+        String after = signature();
+        line("滑动 " + dir + (!before.isEmpty() && before.equals(after) ? "（页面没动，可能到头了或滑不动）" : ""));
+        pause(200);
+    }
+
+    /** Accessibility text on screen with positions; empty when the app exposes none. */
+    private String signature() {
+        StringBuilder b = new StringBuilder();
+        for (Finder.Hit h : f.all()) b.append(h.label).append(h.cy()).append(';');
+        return b.toString();
+    }
+
+    private void doSwipe(String dir) {
         Rect sc = s.screen();
         int cx = sc.centerX(), cy = sc.centerY(), w = sc.width(), h = sc.height();
         switch (dir) {
@@ -674,7 +788,6 @@ final class Engine extends Thread {
             default:
                 s.swipe(cx, sc.top + (int) (h * 0.72), cx, sc.top + (int) (h * 0.35), 450);
         }
-        line("滑动 " + dir);
         pause(1100);
     }
 

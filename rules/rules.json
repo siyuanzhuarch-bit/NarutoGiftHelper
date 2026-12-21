@@ -1,8 +1,8 @@
 {
- "version": 2,
- "minApp": 5,
+ "version": 3,
+ "minApp": 6,
  "updated": "2026-12-22",
- "note": "平板实测（12-22 06:43）后：截图识别、关广告弹窗、QQ 已领完、桌面文件夹",
+ "note": "12-22 07:27 平板实测后：QQ 先确认是火影页面、心悦展开火影活动、福利站先展开任务、关键步骤留证据",
  "platforms": [
   {
    "id": "xinyue",
@@ -75,41 +75,74 @@
      ],
      "else": [
       {
-       "op": "note",
-       "msg": "没有「一键领取」（今天可能已领过）",
-       "level": "warn"
+       "op": "if",
+       "exists": "re:已签到\\d+天",
+       "timeout": 1500,
+       "then": [
+        {
+         "op": "note",
+         "msg": "今天已领过（没有可一键领取的）"
+        }
+       ],
+       "else": [
+        {
+         "op": "note",
+         "msg": "没有「一键领取」，也没看到签到天数",
+         "level": "warn"
+        }
+       ]
       }
      ]
     },
     {
      "op": "scrollTo",
-     "t": "re:S忍登场",
+     "t": "火影忍者",
+     "exact": true,
      "max": 4,
      "optional": true,
+     "evidence": true,
      "then": [
       {
        "op": "tapRow",
-       "row": "re:S忍登场",
-       "btn": "去领取",
-       "after": 8000,
+       "row": "火影忍者",
+       "btn": "re:^展开",
+       "timeout": 2000,
+       "after": 1500,
+       "optional": true
+      },
+      {
+       "op": "scrollTo",
+       "t": "re:S忍登场",
+       "max": 2,
        "optional": true,
+       "evidence": true,
        "then": [
         {
-         "op": "tap",
-         "t": "re:^(立即)?领取$",
-         "timeout": 4000,
-         "after": 2500,
-         "ok": "11周年S忍活动已点领取",
-         "else": [
+         "op": "tapRow",
+         "row": "re:S忍登场",
+         "btn": "去领取",
+         "after": 8000,
+         "optional": true,
+         "evidence": true,
+         "then": [
           {
-           "op": "note",
-           "msg": "11周年S忍活动页没找到领取按钮",
-           "level": "warn"
+           "op": "tap",
+           "t": "re:^(立即)?领取$",
+           "timeout": 4000,
+           "after": 2500,
+           "ok": "11周年S忍活动已点领取",
+           "else": [
+            {
+             "op": "note",
+             "msg": "11周年S忍活动页没找到领取按钮",
+             "level": "warn"
+            }
+           ]
+          },
+          {
+           "op": "back"
           }
          ]
-        },
-        {
-         "op": "back"
         }
        ]
       }
@@ -174,6 +207,78 @@
       },
       {
        "op": "stop"
+      }
+     ]
+    },
+    {
+     "op": "if",
+     "exists": "火影忍者",
+     "exact": true,
+     "region": [
+      0,
+      0.12
+     ],
+     "timeout": 3000,
+     "else": [
+      {
+       "op": "note",
+       "msg": "进错了游戏页面，退回重进",
+       "level": "warn"
+      },
+      {
+       "op": "back",
+       "after": 2500
+      },
+      {
+       "op": "tap",
+       "t": "火影忍者",
+       "exact": true,
+       "region": [
+        0,
+        0.55
+       ],
+       "timeout": 4000,
+       "after": 2500,
+       "optional": true
+      },
+      {
+       "op": "tapRow",
+       "row": "re:\\d+个礼包未领取",
+       "btn": "去领取",
+       "timeout": 6000,
+       "after": 6000,
+       "else": [
+        {
+         "op": "note",
+         "msg": "没有「X个礼包未领取」，今天已领完"
+        },
+        {
+         "op": "stop"
+        }
+       ]
+      },
+      {
+       "op": "if",
+       "exists": "火影忍者",
+       "exact": true,
+       "region": [
+        0,
+        0.12
+       ],
+       "timeout": 3000,
+       "else": [
+        {
+         "op": "note",
+         "msg": "两次都进错了游戏页面，为了安全不领了",
+         "level": "fail"
+        },
+        {
+         "op": "back"
+        },
+        {
+         "op": "stop"
+        }
+       ]
       }
      ]
     },
@@ -525,8 +630,22 @@
     },
     {
      "op": "scrollTo",
+     "t": "展开任务",
+     "max": 4,
+     "optional": true,
+     "evidence": true,
+     "then": [
+      {
+       "op": "tap",
+       "t": "展开任务",
+       "after": 2000
+      }
+     ]
+    },
+    {
+     "op": "scrollTo",
      "t": "今日浏览1个帖子",
-     "max": 5,
+     "max": 4,
      "optional": true,
      "then": [
       {
@@ -566,12 +685,13 @@
         }
        ]
       }
-     ]
+     ],
+     "evidence": true
     },
     {
      "op": "scrollTo",
      "t": "今日查看活动日历",
-     "max": 5,
+     "max": 4,
      "optional": true,
      "then": [
       {
@@ -602,12 +722,13 @@
         }
        ]
       }
-     ]
+     ],
+     "evidence": true
     },
     {
      "op": "scrollTo",
      "t": "今日查看壁纸站",
-     "max": 5,
+     "max": 4,
      "optional": true,
      "then": [
       {
@@ -638,7 +759,8 @@
         }
        ]
       }
-     ]
+     ],
+     "evidence": true
     },
     {
      "op": "scrollTo",
@@ -660,9 +782,10 @@
      "op": "scrollTo",
      "t": "活跃度",
      "exact": true,
-     "max": 5,
+     "max": 4,
      "dir": "down",
-     "optional": true
+     "optional": true,
+     "evidence": true
     },
     {
      "op": "tapNear",
@@ -697,7 +820,8 @@
        "optional": true,
        "ok": "活跃度60宝箱已开"
       }
-     ]
+     ],
+     "evidence": true
     },
     {
      "op": "tapNear",
@@ -732,7 +856,8 @@
        "optional": true,
        "ok": "活跃度100宝箱已开"
       }
-     ]
+     ],
+     "evidence": true
     },
     {
      "op": "tapNear",
@@ -771,7 +896,8 @@
        "optional": true,
        "ok": "活跃度40抽奖已开"
       }
-     ]
+     ],
+     "evidence": true
     }
    ]
   }

@@ -33,9 +33,14 @@ if runs:
     m = r1.get("mock", {})
     print("   mock:", m.get("status"), m.get("notes"), m.get("error"))
     need(m.get("status") == "OK", "mock platform OK")
-    for want in ("关掉了 1 个弹窗", "截图识别点击成功", "图片入口已点", "一键领取成功", "帖子已打开", "领取 3 次", "宝箱60已开"):
+    for want in ("关掉了 1 个弹窗", "截图识别点击成功", "选中了正确的游戏", "图片入口已点", "一键领取成功", "帖子已打开", "领取 3 次", "宝箱60已开"):
         need(want in m.get("notes", []), f"note: {want}")
     need("ad-clicked" not in marks, "the ad's 立即前往 was never tapped")
+    need("chip-naruto" in marks and "chip-other" not in marks, "moving game row: 火影忍者 tapped, never 异人之下")
+    need("agree" not in marks, "同意 was never tapped")
+    sf = r1.get("safety", {})
+    print("   safety:", sf.get("status"), sf.get("error"))
+    need(sf.get("status") == "FAIL" and "为了安全没有点" in sf.get("error", ""), "a rule asking to tap 同意 is refused")
     for tap in ("ad-closed", "ocr-tap", "image", "gift-entry", "one-click", "go-detail", "detail-open", "claim1", "claim2", "claim3",
                 "chest60", "chest-confirm60", "chest-ok60"):
         need(tap in marks, f"tap landed: {tap}")

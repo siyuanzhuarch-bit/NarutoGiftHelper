@@ -89,6 +89,7 @@ public class MockActivity extends Activity {
         l.addView(image, new LinearLayout.LayoutParams(dp(220), dp(120)));
         l.addView(label("图片入口"), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        l.addView(button("同意", () -> mark("agree")));
         l.addView(button("游戏礼包", () -> {
             mark("gift-entry");
             startActivity(new Intent(this, MockActivity.class).putExtra("page", "tasks"));
@@ -110,6 +111,22 @@ public class MockActivity extends Activity {
         LinearLayout l = column();
         l.addView(label("任务列表"));
         l.addView(drawn("签到礼包", 0xff3f51b5, () -> mark("ocr-tap")), new LinearLayout.LayoutParams(dp(260), dp(64)));
+        // a game row that rearranges 300 ms after it appears (QQ浏览器 12-22: the tap hit 异人之下)
+        LinearLayout games = new LinearLayout(this);
+        games.setOrientation(LinearLayout.HORIZONTAL);
+        Button naruto = button("火影忍者", () -> mark("chip-naruto"));
+        Button other = button("异人之下", () -> mark("chip-other"));
+        l.addView(button("显示游戏", () -> {
+            games.removeAllViews();
+            games.addView(naruto);
+            games.addView(other);
+            games.postDelayed(() -> {
+                games.removeAllViews();
+                games.addView(other);
+                games.addView(naruto);
+            }, 300);
+        }));
+        l.addView(games);
         l.addView(button("一键领取", () -> {
             mark("one-click");
             new AlertDialog.Builder(this).setMessage("领取成功").show();
