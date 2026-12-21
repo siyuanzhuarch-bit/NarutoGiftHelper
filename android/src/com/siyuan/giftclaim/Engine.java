@@ -61,6 +61,18 @@ final class Engine extends Thread {
 
     @Override
     public void run() {
+        try {
+            body();
+        } catch (Throwable t) {
+            Log.app(s, "运行异常结束：" + android.util.Log.getStackTraceString(t));
+            s.overlay.hide();
+            Launch.toast(s, "运行出错：" + t);
+        } finally {
+            running = false;
+        }
+    }
+
+    private void body() {
         Rules rules = Rules.load(s);
         report = RunReport.begin(s, trigger, rules);
         Log.app(s, "开始运行（" + trigger + "）：" + ids + "，规则 " + report.rules);
