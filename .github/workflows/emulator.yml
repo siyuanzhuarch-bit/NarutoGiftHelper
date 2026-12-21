@@ -37,6 +37,15 @@ jobs:
           "$manager" "platforms;android-35" "build-tools;35.0.0" > /dev/null
           echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
 
+      # public files, each checked by sha256 in tools/prepare-ocr.sh (Maven answered 429 once)
+      - name: Cache OCR downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build-tools/ocr/*.aar
+            .build-tools/ocr/*.whl
+          key: ocr-ort-1.23.2-rapidocr-1.2.3
+
       - name: Build test APKs (debuggable, test rules, throwaway key)
         run: |
           mkdir -p .build-tools

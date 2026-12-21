@@ -49,6 +49,7 @@ if runs:
     print("   banner:", bn.get("status"), bn.get("notes"), [x for x in bn.get("log", []) if "横幅" in x])
     need("banner-posted" in marks, "message banner was posted")
     need("top-button" in marks and "banner-opened" not in marks, "tap under a message banner reached the app, not the message")
+    print("   waited for the banner:", any("横幅" in x for x in bn.get("log", [])))
     miss = r1.get("missing", {})
     print("   missing:", miss.get("status"), miss.get("error"))
     need(miss.get("status") == "FAIL" and "这个应用不存在" in miss.get("error", ""), "missing app → FAIL with a clear reason")

@@ -2,7 +2,7 @@
     package="com.siyuan.giftmock" android:versionCode="1" android:versionName="1">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <application android:label="礼包测试" android:theme="@android:style/Theme.Material.Light">
+    <application android:label="礼包测试" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name="com.siyuan.giftmock.MockActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

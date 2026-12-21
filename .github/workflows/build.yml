@@ -49,6 +49,15 @@ jobs:
           echo "$GIFT_KEYSTORE_B64" | base64 -d > .build-tools/gift.jks
           echo "Signing key: secret GIFT_KEYSTORE_B64" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # public files, each checked by sha256 in tools/prepare-ocr.sh (Maven answered 429 once)
+      - name: Cache OCR downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build-tools/ocr/*.aar
+            .build-tools/ocr/*.whl
+          key: ocr-ort-1.23.2-rapidocr-1.2.3
+
       - name: Build and sign (rules are checked first)
         run: bash android/build-apk.sh
 
