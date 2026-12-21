@@ -124,7 +124,7 @@ public class MainActivity extends Activity {
         go.setMinHeight(Ui.dp(this, 72));
         if (!GiftService.ready()) go.setAlpha(0.45f);
         Ui.add(root, go, 14);
-        Ui.add(root, Ui.text(this, "运行中按音量下键，或点屏幕右侧的「停止」，随时停下。", 12, Ui.MUTED), 6);
+        Ui.add(root, Ui.text(this, "运行中点屏幕右侧的「停止」随时停下（音量下键在多数手机上也能停）。", 12, Ui.MUTED), 6);
 
         // platforms
         LinearLayout pc = Ui.card(this);
@@ -432,7 +432,7 @@ public class MainActivity extends Activity {
     private void showHelp() {
         dialog().setTitle("使用说明")
                 .setMessage("【每天怎么用】\n点「一键领取」（或桌面的「一键领取」图标），然后放下手机等它跑完。全程大约 3～5 分钟，跑完会弹出结果。\n\n"
-                        + "【运行时别碰屏幕】\n它在模拟你的手指点按钮。想停就按音量下键，或点右侧「停止」。\n\n"
+                        + "【运行时别碰屏幕】\n它在模拟你的手指点按钮。想停就点屏幕右侧的「停止」，多数手机按音量下键也行。\n\n"
                         + "【福利站小程序】\n它会回到桌面，在「文件夹」里找「火影忍者手游情报社」图标打开。图标位置不要乱挪，名字也别改。\n\n"
                         + "【结果怎么看】\n✅ 完成　⚠️ 有提醒（常见是今天已领过）　❌ 某一步没找到按钮。\n\n"
                         + "【出问题了】\n失败时会自动保存当时的截图和屏幕文字。点「复制报告」粘贴给 Claude，或「发诊断包」把压缩包发过去。平台改版导致的问题一般只需更新领取规则，App 会每天自动检查，不用重装。\n\n"

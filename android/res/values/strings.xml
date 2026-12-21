@@ -3,5 +3,5 @@
     <string name="tile_label">一键领礼包</string>
     <string name="sc_short">一键领取</string>
     <string name="sc_long">火影礼包一键领取</string>
-    <string name="service_desc">按你设定的顺序打开心悦俱乐部、QQ浏览器、掌上道聚城和福利站小程序，替你点领取按钮。只在你点「一键领取」时工作，运行中按音量下键或点右侧「停止」随时停下。不读取、不上传你的密码。</string>
+    <string name="service_desc">按你设定的顺序打开心悦俱乐部、QQ浏览器、掌上道聚城和福利站小程序，替你点领取按钮。只在你点「一键领取」时工作，运行中点屏幕右侧「停止」随时停下。不读取、不上传你的密码。</string>
 </resources>

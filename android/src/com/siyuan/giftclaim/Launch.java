@@ -33,7 +33,7 @@ final class Launch {
             return;
         }
         if (s.isRunning()) {
-            toast(c, "已经在领了，按音量下键可以停止");
+            toast(c, "已经在领了，点右侧「停止」可以停下");
             return;
         }
         boolean ranToday = Prefs.today().equals(Prefs.of(c).getString(Prefs.LAST_DAY, ""));
@@ -60,7 +60,7 @@ final class Launch {
             toast(c, "已经在领了");
             return false;
         }
-        toast(c, "开始领取。按音量下键或点右侧「停止」可以随时停");
+        toast(c, "开始领取。点右侧「停止」可以随时停下");
         return true;
     }
 

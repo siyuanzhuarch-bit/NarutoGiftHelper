@@ -2,7 +2,7 @@
 # End-to-end test on an Android emulator: the helper must really click through the mock gift app.
 #   bash tools/emulator-test.sh <test helper apk> <mock apk> <output dir>
 # Run 1 (mock + missing): every step of the mock flow, a missing app → clean failure with evidence.
-# Run 2 (slow): the hardware volume-down key must stop it. Run 3 (slow): the on-screen 停止 button must.
+# Run 2 (slow): volume-down, reported only (the emulator cannot deliver the key). Run 3 (slow): the on-screen 停止 button must stop it.
 set -uo pipefail
 apk="$1"; mock="$2"; out="$3"
 mkdir -p "$out"
