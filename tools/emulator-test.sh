@@ -48,6 +48,9 @@ sleep 10
 adb emu event send EV_KEY:KEY_VOLUMEDOWN:1 || echo "adb emu failed"
 sleep 0.2
 adb emu event send EV_KEY:KEY_VOLUMEDOWN:0 || true
+sleep 2
+adb shell dumpsys input | grep -iE "volume|KeyEvent" | head -5
+adb shell getevent -lp 2>/dev/null | grep -B3 -i "KEY_VOLUMEDOWN" | head -8
 wait_runs 2 60 || echo "run 2 did not stop in time"
 sleep 3; adb exec-out screencap -p > "$out/after-run2.png"
 

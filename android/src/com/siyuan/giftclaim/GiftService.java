@@ -69,7 +69,9 @@ public class GiftService extends AccessibilityService {
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
         Engine e = engine;
-        if (e != null && e.isRunning() && event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN) {
+        boolean running = e != null && e.isRunning();
+        if (running) Log.app(this, "按键 " + KeyEvent.keyCodeToString(event.getKeyCode()) + " " + event.getAction());
+        if (running && event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN) {
             if (event.getAction() == KeyEvent.ACTION_DOWN) e.requestStop("按了音量下键");
             return true;
         }
