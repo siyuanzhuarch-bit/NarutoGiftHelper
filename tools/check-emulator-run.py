@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Pass/fail for tools/emulator-test.sh: reads history.json, logcat and the evidence archive."""
+import json
+import re
+import sys
+import tarfile
+
+out = sys.argv[1]
+fails = []
+
+
+def need(cond, msg):
+    print(("  ✅ " if cond else "  ❌ ") + msg)
+    if not cond:
+        fails.append(msg)
+
+
+try:
+    runs = json.load(open(f"{out}/history.json", encoding="utf-8"))
+except Exception as e:
+    print("history.json missing or broken:", e)
+    sys.exit(1)
+runs.reverse()  # oldest first
+log = open(f"{out}/logcat.txt", encoding="utf-8", errors="replace").read()
+marks = re.findall(r"MOCK (\S+)", log)
+print("mock taps in order:", " ".join(marks))
+crash = re.findall(r"FATAL EXCEPTION.*\n.*Process: com\.siyuan\.gift\w+", log)
+
+print("run 1")
+need(len(runs) >= 1, "run 1 recorded")
+if runs:
+    r1 = {p["id"]: p for p in runs[0]["platforms"]}
+    m = r1.get("mock", {})
+    print("   mock:", m.get("status"), m.get("notes"), m.get("error"))
+    need(m.get("status") == "OK", "mock platform OK")
+    for want in ("图片入口已点", "一键领取成功", "帖子已打开", "领取 3 次", "宝箱60已开"):
+        need(want in m.get("notes", []), f"note: {want}")
+    for tap in ("image", "gift-entry", "one-click", "go-detail", "detail-open", "claim1", "claim2", "claim3",
+                "chest60", "chest-confirm60", "chest-ok60"):
+        need(tap in marks, f"tap landed: {tap}")
+    need("chest40" not in marks and "chest100" not in marks, "only the 60 chest was tapped (rightmost/sameRow pick)")
+    miss = r1.get("missing", {})
+    print("   missing:", miss.get("status"), miss.get("error"))
+    need(miss.get("status") == "FAIL" and "这个应用不存在" in miss.get("error", ""), "missing app → FAIL with a clear reason")
+    need(any(f.endswith(".txt") for f in miss.get("files", [])), "missing app → screen text saved")
+
+print("run 2")
+need(len(runs) >= 2, "run 2 recorded")
+if len(runs) >= 2:
+    p = runs[1]["platforms"][0] if runs[1]["platforms"] else {}
+    print("   slow:", p.get("status"), runs[1].get("stop"))
+    need(p.get("status") == "STOPPED" and "音量" in runs[1].get("stop", ""), "volume down stopped the run")
+
+try:
+    names = tarfile.open(f"{out}/diag.tar").getnames()
+    print("evidence files:", [n for n in names if "." in n.split("/")[-1]])
+    need(any(n.endswith(".txt") for n in names), "evidence saved on the device")
+except Exception as e:
+    print("no evidence archive:", e)
+need(not crash, "no app crash in logcat")
+
+print("\nRESULT:", "PASS" if not fails else f"FAIL ({len(fails)})")
+sys.exit(1 if fails else 0)

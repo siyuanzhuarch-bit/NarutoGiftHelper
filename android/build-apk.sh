@@ -11,16 +11,23 @@ version="$(grep -o 'android:versionName="[^"]*"' "$project_dir/AndroidManifest.x
 android_jar="$sdk_dir/platforms/android-35/android.jar"
 build_tools="$sdk_dir/build-tools/35.0.0"
 build_dir="$workspace_dir/.build-tools/apk"
-out_dir="$workspace_dir/deliverables"
+out_dir="${GIFT_OUT:-$workspace_dir/deliverables}"
+rules_file="${GIFT_RULES:-$workspace_dir/rules/rules.json}"
+manifest="$project_dir/AndroidManifest.xml"
 
-python3 "$workspace_dir/tools/check-rules.py" "$workspace_dir/rules/rules.json"
+python3 "$workspace_dir/tools/check-rules.py" "$rules_file"
 
 rm -rf "$build_dir"
 mkdir -p "$build_dir/"{classes,gen,dex,assets} "$out_dir"
-cp "$workspace_dir/rules/rules.json" "$build_dir/assets/rules.json"
+cp "$rules_file" "$build_dir/assets/rules.json"
+if [[ "${GIFT_DEBUGGABLE:-0}" == 1 ]]; then
+    # test build only: lets the emulator test read the app's files with run-as
+    sed 's/<application /<application android:debuggable="true" /' "$manifest" > "$build_dir/AndroidManifest.xml"
+    manifest="$build_dir/AndroidManifest.xml"
+fi
 
 "$build_tools/aapt2" compile --dir "$project_dir/res" -o "$build_dir/resources.zip"
-"$build_tools/aapt2" link -I "$android_jar" --manifest "$project_dir/AndroidManifest.xml" \
+"$build_tools/aapt2" link -I "$android_jar" --manifest "$manifest" \
     -A "$build_dir/assets" --java "$build_dir/gen" -o "$build_dir/unsigned.apk" "$build_dir/resources.zip"
 mapfile -t sources < <(find "$project_dir/src" "$build_dir/gen" -name '*.java' | sort)
 java -jar "$ecj" -source 8 -target 8 -encoding UTF-8 -proc:none \

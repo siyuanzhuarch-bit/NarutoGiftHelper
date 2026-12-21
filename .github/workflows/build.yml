@@ -34,33 +34,20 @@ jobs:
           "$manager" "platforms;android-35" "build-tools;35.0.0" > /dev/null
           echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
 
-      # Same key every build, so a new version installs over the old one and keeps settings.
-      # 1) Repository secret GIFT_KEYSTORE_B64 (base64 of a .jks, password "android") if set.
-      # 2) Otherwise the key kept in the Actions cache from an earlier build.
-      # 3) Otherwise a new key is made, cached, and also kept 30 days as a private artifact
-      #    so it can be put into the secret (then the cache no longer matters).
-      - name: Signing key from secret
+      # Same key for every version, so updates install over the old app and keep settings.
+      # The key lives only in the repository secret GIFT_KEYSTORE_B64 (base64 of the .jks, password "android").
+      # No secret → stop here instead of signing with a different key the phone would reject.
+      - name: Signing key
         env:
           GIFT_KEYSTORE_B64: ${{ secrets.GIFT_KEYSTORE_B64 }}
         run: |
-          mkdir -p .build-tools
-          if [ -n "$GIFT_KEYSTORE_B64" ]; then
-            echo "$GIFT_KEYSTORE_B64" | base64 -d > .build-tools/gift.jks
-            echo "KEY_SOURCE=secret" >> "$GITHUB_ENV"
+          if [ -z "$GIFT_KEYSTORE_B64" ]; then
+            echo "::error::缺少仓库 Secret GIFT_KEYSTORE_B64（签名钥匙）。Settings → Secrets and variables → Actions → New repository secret。"
+            exit 1
           fi
-
-      - name: Signing key from cache
-        if: env.KEY_SOURCE != 'secret'
-        id: keycache
-        uses: actions/cache@v4
-        with:
-          path: .build-tools/gift.jks
-          key: gift-signing-key-v1
-
-      - name: Note where the key came from
-        if: env.KEY_SOURCE != 'secret'
-        run: |
-          if [ -f .build-tools/gift.jks ]; then echo "KEY_SOURCE=cache" >> "$GITHUB_ENV"; else echo "KEY_SOURCE=new" >> "$GITHUB_ENV"; fi
+          mkdir -p .build-tools
+          echo "$GIFT_KEYSTORE_B64" | base64 -d > .build-tools/gift.jks
+          echo "Signing key: secret GIFT_KEYSTORE_B64" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Build and sign (rules are checked first)
         run: bash android/build-apk.sh
@@ -69,7 +56,6 @@ jobs:
         run: |
           cd deliverables
           sha256sum *.apk | tee SHA256SUMS.txt
-          echo "Signing key source: $KEY_SOURCE" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Publish Release v<version>
         env:
@@ -86,11 +72,3 @@ jobs:
               --target "$GITHUB_SHA" --title "火影礼包助手 ${version}" --notes "$note"
           fi
           echo "Download: https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/NarutoGiftHelper.apk" | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: Keep a newly made signing key (put it in the GIFT_KEYSTORE_B64 secret)
-        if: env.KEY_SOURCE == 'new'
-        uses: actions/upload-artifact@v4
-        with:
-          name: signing-key-KEEP-PRIVATE
-          path: .build-tools/gift.jks
-          retention-days: 30

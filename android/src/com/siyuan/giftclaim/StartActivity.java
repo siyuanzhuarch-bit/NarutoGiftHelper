@@ -8,7 +8,13 @@ public class StartActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        Launch.quick(this, "桌面快捷方式");
+        String only = getIntent().getStringExtra("only");
+        if (only != null && !only.isEmpty()) {
+            // one platform by id (used by the emulator test; harmless: it runs the user's own rules)
+            Launch.start(this, java.util.Collections.singletonList(only), "单个平台");
+        } else {
+            Launch.quick(this, "桌面快捷方式");
+        }
         finish();
     }
 }

@@ -16,8 +16,8 @@
 ## 签名
 
 - 所有版本必须用**同一把签名钥匙**，否则要先卸载才能装，设置和记录会丢。
-- 钥匙放仓库 Secrets（本仓库：`GIFT_KEYSTORE_B64`，密码 `android`）。这个环境写不了 Secrets，要用户自己加一次。
-  在用户加之前，构建会把钥匙存在 Actions 缓存里续用，并作为私有产物保留 30 天以便放进 Secrets。
+- 钥匙只放仓库 Secrets（本仓库：`GIFT_KEYSTORE_B64`，密码 `android`）。这个环境写不了 Secrets，要用户自己加一次。
+  没有这个 Secret 时构建直接停下报错，不会用别的钥匙签出装不上的包。
 - PTEVocab 把钥匙另存了一份到用户的 Google Drive，也是可行的备份方式。
 
 ## 诊断
