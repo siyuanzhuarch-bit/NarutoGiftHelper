@@ -146,8 +146,11 @@ public class GiftService extends AccessibilityService {
         actions++;
         CountDownLatch done = new CountDownLatch(1);
         AtomicBoolean ok = new AtomicBoolean(false);
-        main.post(() -> {
-            if (overlay != null) overlay.passThrough(true);
+        // The strip must really be touch-through before the finger comes down: the window manager applies
+        // the flag a little later, and a tap sent at once was swallowed by the strip (emulator 12-22,
+        // 去完成 at 2440,725 right under it).
+        main.post(() -> { if (overlay != null) overlay.passThrough(true); });
+        main.postDelayed(() -> {
             GestureDescription g = new GestureDescription.Builder()
                     .addStroke(new GestureDescription.StrokeDescription(path, 0, ms)).build();
             boolean sent = dispatchGesture(g, new GestureResultCallback() {
@@ -169,7 +172,7 @@ public class GiftService extends AccessibilityService {
                 if (overlay != null) overlay.passThrough(false);
                 done.countDown();
             }
-        });
+        }, 180);
         try {
             done.await(ms + 4000, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ignored) {
