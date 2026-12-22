@@ -38,7 +38,7 @@ App 每天自动拉取 main 上的规则；`version` 更大、且 `minApp` ≤ A
 | `if` | `exists` | 有这段字就做 `then`，否则 `else`（`not: true` 反过来） |
 | `scrollTo` | `t` | 翻页直到看到它，最多 `max` 次，`dir` 为 `up`（默认，往下翻内容）或 `down` |
 | `backTo` | `t` | 按返回直到看到 `t`；有 `tab` 时优先点底部那个标签（`tabRegion`） |
-| `clearPopups` | `t` | 关掉开屏广告/弹窗，直到看到 `t`（首页上的一个词）。有「跳过/关闭/我知道了…」（`closers`）就点；有广告词「立即前往/立即下载…」（`adCues`）就按返回；返回把 App 退出了会重新打开。最多 `max` 次（默认 3）。`timeout` 是等页面出现的时间，`calm` 是首页出现后还要多久没有弹窗才算数。注意：弹窗后面变暗的字也读得到，所以先看有没有广告词（App 1.1.0+） |
+| `clearPopups` | `t` | 关掉开屏广告/弹窗，直到看到 `t`（首页上的一个词）。有「跳过/关闭/我知道了…」（`closers`）就点；有广告词「立即前往/立即下载…」（`adCues`）就按返回；返回把 App 退出了会重新打开。最多 `max` 次（默认 3）。没有文字的圆圈叉也会自动找到并点（`ring:false` 关闭）。`timeout` 是等页面出现的时间，`calm` 是首页出现后还要多久没有弹窗才算数。注意：弹窗后面变暗的字也读得到，所以先看有没有广告词（App 1.1.0+） |
 | `swipe` |  | `dir`：up/down/left/right，`times` 次 |
 | `back` / `home` / `wait` |  | 返回 / 回桌面 / 等 `ms` 毫秒 |
 | `note` | `msg` | 记一条结果，`level`：ok / warn / fail。warn 和 fail 会自动截图 |

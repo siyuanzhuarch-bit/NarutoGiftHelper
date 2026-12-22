@@ -408,6 +408,9 @@ final class Engine extends Thread {
         long calm = st.optLong("calm", 800);          // the page must stay free of popups this long
         int closed = 0;
         List<Finder.Hit> triedClosers = new ArrayList<>();
+        boolean rings = st.optBoolean("ring", true);
+        int ringTaps = 0, adBacks = 0;
+        long closerAt = 0;
         long since = System.currentTimeMillis(), clearSince = 0;
         while (true) {
             check();
@@ -418,7 +421,8 @@ final class Engine extends Thread {
             see(all);
             Finder.Hit close = firstShort(all, closers), ad = firstShort(all, cues);
             long now = System.currentTimeMillis();
-            if (close == null && ad == null) {
+            int[] ring = rings && close == null && ringTaps < 3 ? f.closeRing() : null;
+            if (close == null && ad == null && ring == null) {
                 if (!f.filter(all, marker).isEmpty()) {
                     if (clearSince == 0) clearSince = now;
                     if (now - clearSince >= calm) {
@@ -435,23 +439,33 @@ final class Engine extends Thread {
                 }
             }
             clearSince = 0;
-            if (closed >= max) return false;
-            closed++;
             boolean triedHere = false;
             if (close != null) {
                 for (Finder.Hit t : triedClosers) {
                     if (Math.abs(t.cx() - close.cx()) < 40 && Math.abs(t.cy() - close.cy()) < 40) triedHere = true;
                 }
             }
+            if (triedHere && now - closerAt < 4000) {
+                pause(300);      // it was tapped a moment ago: give the page time to go away
+                continue;
+            }
+            if (closed >= max) return false;
+            closed++;
             if (close != null && !triedHere) {
+                closerAt = now;
                 line("有弹窗，点「" + close.label + "」" + (close.pkg.equals("ocr") ? "（截图识别）" : ""));
                 triedClosers.add(close);
                 tapAt(close.cx(), close.cy(), close.label);
             } else if (close != null) {
                 line("点「" + close.label + "」没反应，按返回关掉");
                 s.pressBack();
+            } else if (ring != null) {
+                ringTaps++;
+                line("有弹窗，点圆圈里的叉");
+                tapAt(ring[0], ring[1], "圆圈叉");
             } else if (ad != null) {
                 line("有广告弹窗（「" + ad.label + "」），按返回关掉");
+                if (++adBacks == 3) evidence("popup", "按了两次返回还关不掉这个弹窗");
                 s.pressBack();
             } else {
                 line("还没到「" + marker.show() + "」，按返回");
@@ -636,6 +650,8 @@ final class Engine extends Thread {
                 h = fresh(sp, tapped);
             }
             if (h == null) break;
+            final Finder.Hit found = h;
+            h = settle(all -> nearest(f.filter(all, sp), found), h);   // the list may still be gliding
             String row = rowText(h);
             tapped.add(row + "@" + key(h));
             line("这一行：" + (row.isEmpty() ? "（没读到行文字）" : row));
@@ -805,7 +821,7 @@ final class Engine extends Thread {
     private boolean finished(Set<String> prev, Set<String> words, long now, long still) {
         if (words.size() < 5) return false;                    // blank or splash page
         for (String w : words) {
-            if (w.contains("正在抽取")) return false;
+            if (w.contains("正在抽取") || (w.contains("跳过") && w.length() <= 5)) return false;   // 跳过4: an opening ad
             // short labels only: 「礼包领取中」 is a progress text, 「…特权福利限时领取中」 is an ad line
             for (String b : BUSY) if (w.contains(b) && w.length() <= b.length() + 5) return false;
         }

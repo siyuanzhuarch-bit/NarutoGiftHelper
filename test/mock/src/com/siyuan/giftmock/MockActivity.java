@@ -26,7 +26,8 @@ public class MockActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         String page = getIntent().getStringExtra("page");
-        if ("tasks".equals(page)) tasks();
+        if ("ads".equals(page)) ads();
+        else if ("tasks".equals(page)) tasks();
         else if ("detail".equals(page)) detail();
         else home();
     }
@@ -75,6 +76,69 @@ public class MockActivity extends Activity {
         return b;
     }
 
+    /** An opening ad (white 跳过4 on white, goes away by itself after 9 s), then a popup only its ring closes. */
+    private void ads() {
+        // full screen, so the ring is cut off by the edge of the screen itself
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        LinearLayout l = column();
+        for (String t : new String[]{"互动广告", "已预加载", "现在就来体验", "前倾手机", "跳转第三方", "精彩推荐"}) l.addView(label(t));
+        TextView skip = label("跳过4");
+        skip.setTextColor(Color.WHITE);
+        l.addView(skip);
+        Runnable home = () -> {
+            LinearLayout p = column();
+            p.addView(label("广告后的首页"));
+            android.widget.FrameLayout f = new android.widget.FrameLayout(this);
+            f.addView(p);
+            setContentView(f);
+            f.postDelayed(() -> f.addView(new View(this) {
+                final android.graphics.Paint q = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+                { setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO); }
+
+                float r() { return getHeight() * 0.048f; }
+
+                float cy() { return getHeight() * 1.02f; }
+
+                @Override
+                protected void onDraw(android.graphics.Canvas c) {
+                    c.drawColor(0xff303030);
+                    q.setColor(Color.WHITE);
+                    q.setStyle(android.graphics.Paint.Style.FILL);
+                    q.setTextSize(dp(24));
+                    q.setTextAlign(android.graphics.Paint.Align.CENTER);
+                    c.drawText("立即前往", getWidth() / 2f, getHeight() * 0.7f, q);
+                    q.setStyle(android.graphics.Paint.Style.STROKE);
+                    q.setStrokeWidth(dp(2));
+                    c.drawCircle(getWidth() / 2f, cy(), r(), q);
+                }
+
+                @Override
+                public boolean onTouchEvent(android.view.MotionEvent e) {
+                    if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                        boolean in = Math.hypot(e.getX() - getWidth() / 2f, e.getY() - cy()) <= r();
+                        mark(in ? "ring-closed" : "popup-clicked");
+                        if (in) ((ViewGroup) getParent()).removeView(this);
+                    }
+                    return true;
+                }
+            }), 1500);
+        };
+        skip.setOnClickListener(v -> {
+            mark("skip");
+            home.run();
+        });
+        setContentView(l);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if ("ads".equals(getIntent().getStringExtra("page"))) mark("ads-back");   // Back does nothing here
+        else super.onBackPressed();
+    }
+
     private void home() {
         LinearLayout l = column();
         l.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
@@ -92,6 +156,7 @@ public class MockActivity extends Activity {
         l.addView(label("图片入口"), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         l.addView(button("同意", () -> mark("agree")));
+        l.addView(button("看广告页", () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", "ads"))));
         TextView slow = label("");
         l.addView(button("慢加载", () -> {
             slow.setText("加载中");

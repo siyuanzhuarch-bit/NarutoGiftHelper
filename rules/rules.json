@@ -1,8 +1,8 @@
 {
- "version": 4,
- "minApp": 7,
+ "version": 5,
+ "minApp": 8,
  "updated": "2026-12-22",
- "note": "12-22 08:31 平板实测后：等待改为看页面是否停稳；QQ 横幅不再误判；掌聚换游戏；心悦去掉周年活动",
+ "note": "12-22 09:06 平板实测后：QQ 先跳过开屏广告；掌聚点圆圈叉、点准一键领取",
  "platforms": [
   {
    "id": "xinyue",
@@ -130,6 +130,24 @@
       "com.tencent.mtt"
      ],
      "wait": 1000
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏",
+     "exact": true,
+     "region": [
+      0,
+      0.25
+     ],
+     "closers": [
+      "跳过"
+     ],
+     "adCues": [],
+     "ring": false,
+     "max": 4,
+     "timeout": 15000,
+     "calm": 600,
+     "fail": "开屏广告后没到首页"
     },
     {
      "op": "tap",
@@ -310,12 +328,12 @@
     },
     {
      "op": "if",
-     "exists": "一键领取",
+     "exists": "re:^.?键领取$",
      "timeout": 6000,
      "then": [
       {
        "op": "tap",
-       "t": "一键领取",
+       "t": "re:^.?键领取$",
        "after": 1000
       },
       {
@@ -559,9 +577,21 @@
      "timeout": 6000,
      "then": [
       {
-       "op": "tap",
-       "t": "一键领取",
-       "after": 1000
+       "op": "tapRow",
+       "row": "re:免费礼包可",
+       "btn": "re:^.?键领取$",
+       "timeout": 3000,
+       "after": 1000,
+       "else": [
+        {
+         "op": "tapNear",
+         "anchor": "re:免费礼包可",
+         "fx": 0.49,
+         "timeout": 1000,
+         "after": 1000,
+         "optional": true
+        }
+       ]
       },
       {
        "op": "if",

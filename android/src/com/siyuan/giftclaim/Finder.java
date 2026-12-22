@@ -123,6 +123,12 @@ final class Finder {
 
     void forgetPicture() { ocrCache = null; }
 
+    private int[] picture;
+    private int pictureW, pictureH;
+
+    /** Where the round close button of a popup is in the picture last read, or null. */
+    int[] closeRing() { return picture == null ? null : CloseRing.find(picture, pictureW, pictureH); }
+
     /** maxAge: how old (ms) an earlier reading may be, if nothing was tapped since. */
     List<Hit> ocrHits(long maxAge) {
         int v = service.actions;
@@ -137,6 +143,9 @@ final class Finder {
             int w = shot.getWidth(), h = shot.getHeight();
             int[] px = new int[w * h];
             shot.getPixels(px, 0, w, 0, 0, w, h);
+            picture = px;
+            pictureW = w;
+            pictureH = h;
             android.graphics.Rect strip = service.overlay == null ? null : service.overlay.rect();
             for (Ocr.Text t : engine.read(px, w, h)) {
                 Rect r = new Rect(t.x1, t.y1, t.x2, t.y2);

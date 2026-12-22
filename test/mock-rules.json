@@ -1,6 +1,6 @@
 {
  "version": 999,
- "minApp": 7,
+ "minApp": 8,
  "updated": "test",
  "note": "emulator test rules for the mock app",
  "platforms": [
@@ -332,6 +332,45 @@
      "op": "if",
      "exists": "没有这个乙",
      "timeout": 20000
+    }
+   ]
+  },
+  {
+   "id": "ads",
+   "name": "广告测试",
+   "maxSeconds": 90,
+   "steps": [
+    {
+     "op": "launch",
+     "app": "礼包测试",
+     "packages": [
+      "com.siyuan.giftmock"
+     ],
+     "wait": 500
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3
+    },
+    {
+     "op": "tap",
+     "t": "看广告页",
+     "exact": true,
+     "after": 500
+    },
+    {
+     "op": "clearPopups",
+     "t": "广告后的首页",
+     "exact": true,
+     "max": 4,
+     "calm": 3500,
+     "fail": "广告没关掉"
+    },
+    {
+     "op": "note",
+     "msg": "两个广告都关了"
     }
    ]
   },

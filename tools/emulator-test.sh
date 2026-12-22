@@ -19,6 +19,7 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 adb install -r -t "$apk" || exit 1
 adb install -r -t "$mock" || exit 1
 adb shell pm grant com.siyuan.giftmock android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put secure enabled_accessibility_services "$svc"
 adb shell settings put secure accessibility_enabled 1
 sleep 8
@@ -51,7 +52,7 @@ adb logcat -c
 echo "== run 1: mock + missing"
 adb shell am start -n $pkg/.StartActivity
 sleep 20; adb exec-out screencap -p > "$out/during-run1.png"
-wait_runs 1 360 || echo "run 1 did not finish in time"
+wait_runs 1 400 || echo "run 1 did not finish in time"
 sleep 3; adb exec-out screencap -p > "$out/after-run1.png"
 
 echo "== run 2: stop with the hardware volume-down key"
