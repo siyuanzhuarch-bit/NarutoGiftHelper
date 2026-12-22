@@ -491,18 +491,22 @@ final class Engine extends Thread {
      * hold still for three looks (about 0.8 s); otherwise one more look is enough.
      */
     private Finder.Hit settle(Function<List<Finder.Hit>, Finder.Hit> again, Finder.Hit h) {
-        if ("ocr".equals(h.pkg)) return h;
+        boolean recent = System.currentTimeMillis() - s.actionAt < 4000;
+        // the picture shows a new button before the text tree does, so a hit from the picture needs this too
+        if ("ocr".equals(h.pkg) && !recent) return h;
         int same = 0;
         for (int i = 0; i < 8; i++) {
             pause(280);
             Finder.Hit x = again.apply(f.all());
+            if (x == null && "ocr".equals(h.pkg)) x = again.apply(f.ocrHits(0));
             if (x == null) return h;
-            int tol = Math.max(8, h.h() / 3);
+            boolean picture = "ocr".equals(x.pkg);
+            int tol = Math.max(picture != "ocr".equals(h.pkg) ? 24 : 8, h.h() / 3);
             boolean moved = Math.abs(x.cx() - h.cx()) > tol || Math.abs(x.cy() - h.cy()) > tol;
             if (moved) line("「" + h.label + "」还在移动（" + h.cx() + "," + h.cy() + " → " + x.cx() + "," + x.cy() + "），等它停下");
             h = x;
             same = moved ? 0 : same + 1;
-            if (same >= (System.currentTimeMillis() - s.actionAt < 4000 ? 3 : 1)) return h;
+            if (same >= (!recent ? 1 : picture ? 2 : 3)) return h;   // one look at the picture takes longer
         }
         return h;
     }
