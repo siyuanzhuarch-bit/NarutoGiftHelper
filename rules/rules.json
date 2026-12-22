@@ -2,7 +2,7 @@
  "version": 7,
  "minApp": 8,
  "updated": "2026-12-23",
- "note": "心悦一键领取改点页面底部的真按钮，没成功会再点一次",
+ "note": "心悦点准底部一键领取；福利站先逛 金币助手帖子→村口→卷轴 再展开任务领取；掌聚不再盲点",
  "platforms": [
   {
    "id": "xinyue",
@@ -466,18 +466,21 @@
     {
      "op": "tap",
      "t": "游戏礼包",
-     "timeout": 6000,
+     "timeout": 8000,
+     "patient": true,
      "after": 1000,
+     "evidence": true,
      "else": [
       {
-       "op": "tapNear",
-       "anchor": "尊享商城",
-       "exact": true,
-       "dx": 3.6,
-       "dy": -7.9,
-       "timeout": 2000,
-       "after": 1500,
-       "fail": "首页没找到「游戏礼包」入口"
+       "op": "swipe",
+       "dir": "up"
+      },
+      {
+       "op": "tap",
+       "t": "游戏礼包",
+       "timeout": 4000,
+       "after": 1000,
+       "fail": "首页没找到「游戏礼包」入口（掌聚改版了，已截图）"
       }
      ]
     },
@@ -840,7 +843,7 @@
    "id": "fuli",
    "name": "福利站小程序",
    "enabled": true,
-   "maxSeconds": 300,
+   "maxSeconds": 360,
    "check": {
     "app": "微信",
     "packages": [
@@ -870,7 +873,7 @@
     },
     {
      "op": "if",
-     "exists": "re:键签到|今日已签",
+     "exists": "re:键签到|立即签到|今日已签",
      "timeout": 8000,
      "patient": true,
      "else": [
@@ -890,14 +893,10 @@
     },
     {
      "op": "if",
-     "exists": "键签到",
-     "timeout": 4000,
+     "exists": "立即签到",
+     "exact": true,
+     "timeout": 1000,
      "then": [
-      {
-       "op": "tap",
-       "t": "键签到",
-       "after": 1200
-      },
       {
        "op": "tap",
        "t": "立即签到",
@@ -911,35 +910,419 @@
        "op": "tap",
        "t": "我知道了",
        "exact": true,
-       "timeout": 6000,
+       "timeout": 8000,
+       "still": 6000,
        "after": 1000,
-       "optional": true
-      },
-      {
-       "op": "note",
-       "msg": "签到已点"
+       "optional": true,
+       "ok": "签到成功"
       }
      ],
      "else": [
       {
        "op": "if",
-       "exists": "今日已签",
-       "timeout": 1000,
+       "exists": "键签到",
+       "timeout": 4000,
+       "then": [
+        {
+         "op": "tap",
+         "t": "键签到",
+         "after": 1200
+        },
+        {
+         "op": "tap",
+         "t": "立即签到",
+         "exact": true,
+         "timeout": 4000,
+         "still": 1500,
+         "after": 1500,
+         "optional": true
+        },
+        {
+         "op": "tap",
+         "t": "我知道了",
+         "exact": true,
+         "timeout": 8000,
+         "still": 6000,
+         "after": 1000,
+         "optional": true,
+         "ok": "签到成功"
+        }
+       ],
+       "else": [
+        {
+         "op": "if",
+         "exists": "今日已签",
+         "timeout": 1000,
+         "then": [
+          {
+           "op": "note",
+           "msg": "今天已签过"
+          }
+         ],
+         "else": [
+          {
+           "op": "note",
+           "msg": "没找到「一键签到」",
+           "level": "warn"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "tap",
+     "t": "首页",
+     "exact": true,
+     "region": [
+      0.9,
+      1
+     ],
+     "timeout": 5000,
+     "after": 3000,
+     "optional": true,
+     "evidence": true,
+     "then": [
+      {
+       "op": "tap",
+       "t": "re:金币助|币助手",
+       "region": [
+        0.1,
+        0.9
+       ],
+       "timeout": 8000,
+       "after": 3000,
+       "evidence": true,
        "then": [
         {
          "op": "note",
-         "msg": "今天已签过"
+         "msg": "进了金币助手",
+         "evidence": true
+        },
+        {
+         "op": "if",
+         "timeout": 500,
+         "exists": "re:金币助|币助手",
+         "region": [
+          0,
+          0.12
+         ],
+         "then": [
+          {
+           "op": "tapNear",
+           "anchor": "re:金币助|币助手",
+           "region": [
+            0,
+            0.12
+           ],
+           "fy": 0.3,
+           "timeout": 3000,
+           "after": 3500,
+           "optional": true
+          },
+          {
+           "op": "if",
+           "timeout": 1500,
+           "still": 1000,
+           "exists": "re:金币助|币助手",
+           "region": [
+            0,
+            0.12
+           ],
+           "then": [
+            {
+             "op": "tapNear",
+             "anchor": "re:金币助|币助手",
+             "region": [
+              0,
+              0.12
+             ],
+             "fy": 0.45,
+             "timeout": 2000,
+             "after": 3500,
+             "optional": true
+            },
+            {
+             "op": "if",
+             "timeout": 1500,
+             "still": 1000,
+             "exists": "re:金币助|币助手",
+             "region": [
+              0,
+              0.12
+             ],
+             "then": [
+              {
+               "op": "note",
+               "msg": "没能点开帖子",
+               "level": "warn"
+              }
+             ],
+             "else": [
+              {
+               "op": "note",
+               "msg": "帖子看过了",
+               "evidence": true
+              },
+              {
+               "op": "back",
+               "after": 1500
+              }
+             ]
+            }
+           ],
+           "else": [
+            {
+             "op": "note",
+             "msg": "帖子看过了",
+             "evidence": true
+            },
+            {
+             "op": "back",
+             "after": 1500
+            }
+           ]
+          }
+         ],
+         "else": [
+          {
+           "op": "tapNear",
+           "anchor": "re:金币助|币助手",
+           "region": [
+            0.1,
+            0.9
+           ],
+           "fy": 0.085,
+           "timeout": 3000,
+           "after": 3500,
+           "optional": true
+          },
+          {
+           "op": "if",
+           "timeout": 1500,
+           "still": 1000,
+           "exists": "村口",
+           "exact": true,
+           "region": [
+            0.9,
+            1
+           ],
+           "then": [
+            {
+             "op": "tapNear",
+             "anchor": "re:金币助|币助手",
+             "region": [
+              0.1,
+              0.9
+             ],
+             "fy": 0.22,
+             "timeout": 2000,
+             "after": 3500,
+             "optional": true
+            },
+            {
+             "op": "if",
+             "timeout": 1500,
+             "still": 1000,
+             "exists": "村口",
+             "exact": true,
+             "region": [
+              0.9,
+              1
+             ],
+             "then": [
+              {
+               "op": "note",
+               "msg": "没能点开帖子",
+               "level": "warn"
+              }
+             ],
+             "else": [
+              {
+               "op": "note",
+               "msg": "帖子看过了",
+               "evidence": true
+              },
+              {
+               "op": "back",
+               "after": 1500
+              }
+             ]
+            }
+           ],
+           "else": [
+            {
+             "op": "note",
+             "msg": "帖子看过了",
+             "evidence": true
+            },
+            {
+             "op": "back",
+             "after": 1500
+            }
+           ]
+          }
+         ]
         }
        ],
        "else": [
         {
          "op": "note",
-         "msg": "没找到「一键签到」",
+         "msg": "首页没找到「金币助手」，改点推荐里的帖子",
          "level": "warn"
+        },
+        {
+         "op": "tapNear",
+         "anchor": "推荐",
+         "region": [
+          0.1,
+          0.65
+         ],
+         "fy": 0.085,
+         "timeout": 3000,
+         "after": 3500,
+         "optional": true
+        },
+        {
+         "op": "if",
+         "timeout": 1500,
+         "still": 1000,
+         "exists": "村口",
+         "exact": true,
+         "region": [
+          0.9,
+          1
+         ],
+         "then": [
+          {
+           "op": "tapNear",
+           "anchor": "推荐",
+           "region": [
+            0.1,
+            0.65
+           ],
+           "fy": 0.22,
+           "timeout": 2000,
+           "after": 3500,
+           "optional": true
+          },
+          {
+           "op": "if",
+           "timeout": 1500,
+           "still": 1000,
+           "exists": "村口",
+           "exact": true,
+           "region": [
+            0.9,
+            1
+           ],
+           "then": [
+            {
+             "op": "note",
+             "msg": "没能点开帖子",
+             "level": "warn"
+            }
+           ],
+           "else": [
+            {
+             "op": "note",
+             "msg": "帖子看过了",
+             "evidence": true
+            },
+            {
+             "op": "back",
+             "after": 1500
+            }
+           ]
+          }
+         ],
+         "else": [
+          {
+           "op": "note",
+           "msg": "帖子看过了",
+           "evidence": true
+          },
+          {
+           "op": "back",
+           "after": 1500
+          }
+         ]
         }
        ]
+      },
+      {
+       "op": "backTo",
+       "t": "村口",
+       "exact": true,
+       "region": [
+        0.9,
+        1
+       ],
+       "max": 3,
+       "fail": "看完帖子回不到首页"
       }
      ]
+    },
+    {
+     "op": "tap",
+     "t": "村口",
+     "exact": true,
+     "region": [
+      0.9,
+      1
+     ],
+     "timeout": 5000,
+     "after": 3500,
+     "optional": true,
+     "evidence": true,
+     "ok": "村口看过了"
+    },
+    {
+     "op": "tap",
+     "t": "卷轴",
+     "exact": true,
+     "region": [
+      0.9,
+      1
+     ],
+     "timeout": 5000,
+     "after": 3500,
+     "optional": true,
+     "evidence": true,
+     "ok": "卷轴看过了"
+    },
+    {
+     "op": "backTo",
+     "t": "福利站",
+     "exact": true,
+     "region": [
+      0.9,
+      1
+     ],
+     "max": 3,
+     "fail": "看完卷轴回不到福利站"
+    },
+    {
+     "op": "tap",
+     "t": "福利站",
+     "exact": true,
+     "region": [
+      0.9,
+      1
+     ],
+     "timeout": 5000,
+     "after": 3000,
+     "fail": "底部没找到「福利站」"
+    },
+    {
+     "op": "tap",
+     "t": "我知道了",
+     "exact": true,
+     "timeout": 500,
+     "still": 500,
+     "after": 800,
+     "optional": true
     },
     {
      "op": "scrollTo",
@@ -951,7 +1334,21 @@
       {
        "op": "tap",
        "t": "展开任务",
-       "after": 1200
+       "after": 1500
+      },
+      {
+       "op": "if",
+       "exists": "展开任务",
+       "timeout": 0,
+       "then": [
+        {
+         "op": "tap",
+         "t": "展开任务",
+         "timeout": 1000,
+         "after": 1500,
+         "optional": true
+        }
+       ]
       }
      ]
     },
@@ -1027,10 +1424,6 @@
        "optional": true,
        "then": [
         {
-         "op": "back",
-         "after": 1500
-        },
-        {
          "op": "backTo",
          "t": "福利站",
          "exact": true,
@@ -1065,10 +1458,6 @@
        "after": 2500,
        "optional": true,
        "then": [
-        {
-         "op": "back",
-         "after": 1500
-        },
         {
          "op": "backTo",
          "t": "福利站",
