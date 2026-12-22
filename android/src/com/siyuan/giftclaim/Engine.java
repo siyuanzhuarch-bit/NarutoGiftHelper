@@ -485,17 +485,24 @@ final class Engine extends Thread {
         return null;
     }
 
-    /** Looks again until the target stays put (lists and tab rows can still be rearranging). */
-    private Finder.Hit settle(Finder.Spec sp, Finder.Hit h) {
+    /**
+     * Looks again until the target stays put (lists and tab rows can still be rearranging). Shortly after
+     * a tap the page is likely still moving, and the text tree lags behind the picture, so it then has to
+     * hold still for three looks (about 0.8 s); otherwise one more look is enough.
+     */
+    private Finder.Hit settle(Function<List<Finder.Hit>, Finder.Hit> again, Finder.Hit h) {
         if ("ocr".equals(h.pkg)) return h;
-        for (int i = 0; i < 4; i++) {
-            pause(350);
-            Finder.Hit again = nearest(f.find(sp), h);
-            if (again == null) return h;
+        int same = 0;
+        for (int i = 0; i < 8; i++) {
+            pause(280);
+            Finder.Hit x = again.apply(f.all());
+            if (x == null) return h;
             int tol = Math.max(8, h.h() / 3);
-            if (Math.abs(again.cx() - h.cx()) <= tol && Math.abs(again.cy() - h.cy()) <= tol) return again;
-            line("「" + h.label + "」还在移动（" + h.cx() + "," + h.cy() + " → " + again.cx() + "," + again.cy() + "），等它停下");
-            h = again;
+            boolean moved = Math.abs(x.cx() - h.cx()) > tol || Math.abs(x.cy() - h.cy()) > tol;
+            if (moved) line("「" + h.label + "」还在移动（" + h.cx() + "," + h.cy() + " → " + x.cx() + "," + x.cy() + "），等它停下");
+            h = x;
+            same = moved ? 0 : same + 1;
+            if (same >= (System.currentTimeMillis() - s.actionAt < 4000 ? 3 : 1)) return h;
         }
         return h;
     }
@@ -519,7 +526,8 @@ final class Engine extends Thread {
         Finder.Spec tsp = spec(st, "t");
         Finder.Hit h = waitFirst(tsp, st.optLong("timeout", 5000), true, st);
         if (h == null) return false;
-        h = settle(tsp, h);
+        final Finder.Hit first = h;
+        h = settle(all -> nearest(f.filter(all, tsp), first), h);
         if ("ocr".equals(h.pkg)) line("（截图识别到「" + h.label + "」）");
         int x = h.cx() + (int) Math.round(st.optDouble("dx", 0) * h.h());
         int y = h.cy() + (int) Math.round(st.optDouble("dy", 0) * h.h());
@@ -535,17 +543,12 @@ final class Engine extends Thread {
         // so the pair is looked for in both kinds of text together
         Finder.Hit[] pair = seek(all -> pair(all, row, btn), st.optLong("timeout", 3000), true, st);
         if (pair == null) return false;
-        for (int i = 0; i < 4 && !"ocr".equals(pair[1].pkg); i++) {
-            pause(350);   // look once more before tapping: the list may still be moving
-            Finder.Hit[] again = pair(f.all(), row, btn);
-            if (again == null) break;
-            int tol = Math.max(8, again[1].h() / 3);
-            boolean still = Math.abs(again[1].cx() - pair[1].cx()) <= tol && Math.abs(again[1].cy() - pair[1].cy()) <= tol;
-            pair = again;
-            if (still) break;
-        }
+        Finder.Hit b = settle(all -> {
+            Finder.Hit[] now = pair(all, row, btn);
+            return now == null ? null : now[1];
+        }, pair[1]);
         line("「" + pair[0].label + "」那一行：");
-        tapHit(pair[1], pair[1].cx(), pair[1].cy());
+        tapHit(b, b.cx(), b.cy());
         pause(st.optLong("after", 1800));
         return true;
     }
