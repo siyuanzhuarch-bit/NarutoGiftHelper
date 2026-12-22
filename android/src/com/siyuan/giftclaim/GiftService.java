@@ -37,6 +37,16 @@ public class GiftService extends AccessibilityService {
     final Handler main = new Handler(Looper.getMainLooper());
     /** Goes up with every tap, swipe, back, home and app launch (the OCR cache is only good until then). */
     volatile int actions;
+    volatile long actionAt;
+    volatile boolean actionWasSwipe;
+
+    private volatile long lastShot;
+
+    private void acted(boolean swipe) {
+        actions++;
+        actionAt = System.currentTimeMillis();
+        actionWasSwipe = swipe;
+    }
     private volatile Engine engine;
     Overlay overlay;
 
@@ -124,8 +134,11 @@ public class GiftService extends AccessibilityService {
         return new Rect(0, 0, dm.widthPixels, dm.heightPixels);
     }
 
-    /** Is a system message banner (heads-up notification) covering this point? The status bar does not count. */
-    boolean bannerAt(int x, int y) {
+    /**
+     * Where a system message banner (heads-up notification) is, or null. The status bar is too low and
+     * floating icons at the edge are too narrow to count.
+     */
+    Rect banner() {
         Rect sc = screen();
         try {
             for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
@@ -134,17 +147,16 @@ public class GiftService extends AccessibilityService {
                 if (Build.VERSION.SDK_INT >= 33) {
                     android.graphics.Region r = new android.graphics.Region();
                     w.getRegionInScreen(r);
-                    if (!r.contains(x, y)) continue;
                     b = r.getBounds();
                 } else {
                     w.getBoundsInScreen(b);
                 }
-                if (b.contains(x, y) && b.top < sc.top + sc.height() / 4
-                        && b.height() > 60 * density() && b.height() < sc.height() * 0.6) return true;
+                if (b.top < sc.top + sc.height() / 4 && b.width() > sc.width() * 0.25
+                        && b.height() > 60 * density() && b.height() < sc.height() * 0.6) return b;
             }
         } catch (RuntimeException ignored) {
         }
-        return false;
+        return null;
     }
 
     float density() { return getResources().getDisplayMetrics().density; }
@@ -152,12 +164,19 @@ public class GiftService extends AccessibilityService {
     // ------------------------------------------------------------------ actions
 
     boolean tap(int x, int y) {
+        acted(false);
         Path p = new Path();
         p.moveTo(x, y);
         return gesture(p, 60);
     }
 
     boolean swipe(int x1, int y1, int x2, int y2, long ms) {
+        acted(true);
+        return swipeKeepingPage(x1, y1, x2, y2, ms);
+    }
+
+    /** A swipe that is not meant for the page below (it moves a message banner away). */
+    boolean swipeKeepingPage(int x1, int y1, int x2, int y2, long ms) {
         Path p = new Path();
         p.moveTo(x1, y1);
         p.lineTo(x2, y2);
@@ -166,7 +185,6 @@ public class GiftService extends AccessibilityService {
 
     /** Runs one gesture and waits for it; the overlay lets touches through meanwhile. */
     private boolean gesture(Path path, long ms) {
-        actions++;
         CountDownLatch done = new CountDownLatch(1);
         AtomicBoolean ok = new AtomicBoolean(false);
         // The strip must really be touch-through before the finger comes down: the window manager applies
@@ -205,12 +223,12 @@ public class GiftService extends AccessibilityService {
     }
 
     void pressBack() {
-        actions++;
+        acted(false);
         performGlobalAction(GLOBAL_ACTION_BACK);
     }
 
     void pressHome() {
-        actions++;
+        acted(false);
         performGlobalAction(GLOBAL_ACTION_HOME);
     }
 
@@ -242,7 +260,7 @@ public class GiftService extends AccessibilityService {
             }
         }
         if (pkg == null) return null;
-        actions++;
+        acted(false);
         Intent open = pm.getLaunchIntentForPackage(pkg);
         if (open == null) return null;
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -270,6 +288,17 @@ public class GiftService extends AccessibilityService {
     /** Screenshot of the whole screen (Android 11+), or null. Used only for diagnostics. */
     Bitmap screenshot() {
         if (Build.VERSION.SDK_INT < 30) return null;
+        // Android refuses screenshots that follow each other too closely (Android 11: 1 s, later 1/3 s)
+        long gap = (Build.VERSION.SDK_INT == 30 ? 1050 : 380) - (System.currentTimeMillis() - lastShot);
+        if (gap > 0) {
+            try {
+                Thread.sleep(gap);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+        }
+        lastShot = System.currentTimeMillis();
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<Bitmap> out = new AtomicReference<>();
         try {

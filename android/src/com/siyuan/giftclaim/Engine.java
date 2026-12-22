@@ -8,12 +8,11 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Runs the steps in rules.json for each chosen platform, one after another.
@@ -25,16 +24,19 @@ final class Engine extends Thread {
             "launch", "desktop", "home", "back", "wait", "tap", "tapRow", "tapNear", "tapAll",
             "if", "scrollTo", "swipe", "backTo", "note", "stop", "clearPopups"));
 
-    /** Default words of buttons that close an ad or notice (short labels only). */
     /**
      * Never tapped, whatever a rule says: consent, money, downloads (QQ浏览器 12-22: a shifted tap
      * opened another game, whose page then asked to share game data).
      */
-    static final String[] NEVER = {"同意", "授权", "允许", "充值", "支付", "购买", "下载", "安装", "开通", "立即前往", "立即体验"};
+    static final String[] NEVER = {"同意", "授权", "允许", "充值", "支付", "购买", "下载", "安装", "开通", "兑换", "立即前往", "立即体验"};
 
     /** Words on ad popups that mean "this is an ad, close it" (Back closes them). */
     static final String[] AD_CUES = {"立即前往", "立即下载", "立即体验", "马上下载", "前往下载"};
 
+    /** The page says it is still working: never give up early while one of these shows. */
+    static final String[] BUSY = {"加载中", "正在加载", "领取中", "请稍后", "请稍候"};
+
+    /** Default words of buttons that close an ad or notice (short labels only). */
     static final String[] CLOSERS = {"跳过", "关闭", "我知道了", "知道了", "以后再说", "下次再说", "稍后再说", "暂不",
             "残忍拒绝", "不感兴趣", "取消关注"};
 
@@ -59,6 +61,9 @@ final class Engine extends Thread {
     private int shotNo;
     private String lastApp, lastPkg;
     private List<String> lastPkgs = new ArrayList<>();
+    private Set<String> seenNow = new HashSet<>(), seenBefore = new HashSet<>();   // screen words now / before the last action
+    private int seenActions, settledActions = -1;
+    private long settledAt;
 
     Engine(GiftService s, List<String> ids, String trigger) {
         super("gift-engine");
@@ -92,6 +97,7 @@ final class Engine extends Thread {
         report = RunReport.begin(s, trigger, rules);
         Log.app(s, "开始运行（" + trigger + "）：" + ids + "，规则 " + report.rules);
         s.closeShade();
+        new Thread(() -> Finder.ocr(s), "ocr-preload").start();   // the first look should not wait for the models
         s.overlay.show(() -> requestStop("点了停止"));
         try {
             List<JSONObject> chosen = new ArrayList<>();
@@ -191,7 +197,7 @@ final class Engine extends Thread {
                 return;
             case "if": {
                 Finder.Spec sp = spec(st, "exists");
-                boolean yes = waitFirst(sp, st.optLong("timeout", 0)) != null;
+                boolean yes = waitFirst(sp, st.optLong("timeout", 0), true, st) != null;
                 if (st.optBoolean("not")) yes = !yes;
                 line("看看有没有「" + sp.show() + "」：" + (yes ? "有" : "没有"));
                 exec(st.optJSONArray(yes ? "then" : "else"));
@@ -276,7 +282,7 @@ final class Engine extends Thread {
         } else {
             cur.note(msg);
         }
-        if (!level.equals("ok") && st.optBoolean("evidence", true)) evidence(level, msg);
+        if (st.optBoolean("evidence", !level.equals("ok"))) evidence(level, msg);
     }
 
     // ------------------------------------------------------------------ steps
@@ -334,9 +340,9 @@ final class Engine extends Thread {
         Finder.Spec icon = new Finder.Spec(st.optString("icon"), true, 0, 1);
         Finder.Spec folder = new Finder.Spec(st.optString("folder", "文件夹"), true, 0, 1);
         s.pressHome();
-        pause(1500);
+        pause(1000);
         s.pressHome();   // a second press goes to the main desktop page on most launchers
-        pause(1200);
+        pause(800);
         List<String> fg = f.foreground();
         String launcher = fg.isEmpty() ? "" : fg.get(0);
         int pages = st.optInt("pages", 4);
@@ -350,15 +356,17 @@ final class Engine extends Thread {
             // the label can belong to a closed folder's preview: the tap then only opens the folder,
             // so tap again (now on the real icon) until the launcher is gone
             for (int k = 0; k < 3; k++) {
-                if (!tapIfPresent(icon, 800, false)) break;
-                if (leftLauncher(launcher, 4000)) return true;
+                Finder.Hit h = waitFirst(icon, 200, false, null);   // the launcher's own text: there at once or not at all
+                if (h == null) break;
+                tapAt(h.cx(), h.cy(), h.label);
+                if (leftLauncher(launcher, 4000, icon, h)) return true;
                 line("还在桌面（可能只是点开了文件夹），再点一次");
             }
-            if (tapIfPresent(folder, 500, false)) {
-                pause(1500);
+            if (tapIfPresent(folder, 0, false)) {
+                pause(900);
                 for (int k = 0; k < 2; k++) {
-                    if (!tapIfPresent(icon, 2500, false)) break;
-                    if (leftLauncher(launcher, 4000)) return true;
+                    if (!tapIfPresent(icon, 1500, false)) break;
+                    if (leftLauncher(launcher, 4000, null, null)) return true;
                 }
                 s.pressBack();
                 pause(800);
@@ -367,14 +375,20 @@ final class Engine extends Thread {
         return false;
     }
 
-    private boolean leftLauncher(String launcher, long timeout) {
-        long end = System.currentTimeMillis() + timeout;
+    /** Also gives up at once when the tapped icon has moved: the tap only opened its folder. */
+    private boolean leftLauncher(String launcher, long timeout, Finder.Spec icon, Finder.Hit tapped) {
+        long start = System.currentTimeMillis(), end = start + timeout;
         while (true) {
             check();
             List<String> fg = f.foreground();
             if (!fg.isEmpty() && !fg.get(0).equals(launcher)) {
                 line("已离开桌面（前台：" + fg.get(0) + "）");
                 return true;
+            }
+            if (icon != null && System.currentTimeMillis() - start > 700) {
+                List<Finder.Hit> now = f.find(icon);
+                if (!now.isEmpty() && (Math.abs(now.get(0).cx() - tapped.cx()) > 40
+                        || Math.abs(now.get(0).cy() - tapped.cy()) > 40)) return false;
             }
             if (System.currentTimeMillis() >= end) return false;
             pause(300);
@@ -390,21 +404,38 @@ final class Engine extends Thread {
         List<String> closers = words(st, "closers", CLOSERS);
         List<String> cues = words(st, "adCues", AD_CUES);
         int max = st.optInt("max", 3);
-        pause(st.optLong("timeout", 1500));
+        long grace = st.optLong("timeout", 9000);     // how long a page may take to show anything we know
+        long calm = st.optLong("calm", 800);          // the page must stay free of popups this long
         int closed = 0;
         List<Finder.Hit> triedClosers = new ArrayList<>();
-        for (int i = 0; i <= max; i++) {
+        long since = System.currentTimeMillis(), clearSince = 0;
+        while (true) {
             check();
             // text behind a dimmed popup is still readable, so a visible marker alone does not prove
             // there is no popup: look for close words and ad words first
-            List<Finder.Hit> all = f.allWithOcr();
+            List<Finder.Hit> all = f.all();
+            all.addAll(f.ocrHits(250));
+            see(all);
             Finder.Hit close = firstShort(all, closers), ad = firstShort(all, cues);
-            boolean seen = !f.filter(all, marker).isEmpty();
-            if (close == null && ad == null && seen) {
-                if (closed > 0) cur.note("关掉了 " + closed + " 个弹窗");
-                return true;
+            long now = System.currentTimeMillis();
+            if (close == null && ad == null) {
+                if (!f.filter(all, marker).isEmpty()) {
+                    if (clearSince == 0) clearSince = now;
+                    if (now - clearSince >= calm) {
+                        if (closed > 0) cur.note("关掉了 " + closed + " 个弹窗");
+                        return true;
+                    }
+                    pause(250);
+                    continue;
+                }
+                clearSince = 0;
+                if (now - since < grace) {
+                    pause(250);
+                    continue;
+                }
             }
-            if (i == max) break;
+            clearSince = 0;
+            if (closed >= max) return false;
             closed++;
             boolean triedHere = false;
             if (close != null) {
@@ -426,16 +457,16 @@ final class Engine extends Thread {
                 line("还没到「" + marker.show() + "」，按返回");
                 s.pressBack();
             }
-            pause(1800);
+            pause(1500);
             if (lastPkg != null && !f.foreground().contains(lastPkg)) {
                 line("返回把「" + lastApp + "」退出去了，重新打开");
                 triedClosers.clear();
                 s.launch(lastApp, lastPkgs, false);
                 inFront(lastPkg, 8000);
-                pause(3000);
+                pause(1000);
             }
+            since = System.currentTimeMillis();
         }
-        return false;
     }
 
     private static List<String> words(JSONObject st, String key, String[] dflt) {
@@ -486,7 +517,7 @@ final class Engine extends Thread {
 
     private boolean tap(JSONObject st) {
         Finder.Spec tsp = spec(st, "t");
-        Finder.Hit h = waitFirst(tsp, st.optLong("timeout", 5000));
+        Finder.Hit h = waitFirst(tsp, st.optLong("timeout", 5000), true, st);
         if (h == null) return false;
         h = settle(tsp, h);
         if ("ocr".equals(h.pkg)) line("（截图识别到「" + h.label + "」）");
@@ -500,38 +531,23 @@ final class Engine extends Thread {
     private boolean tapRow(JSONObject st) {
         Finder.Spec row = spec(st, "row");
         Finder.Spec btn = new Finder.Spec(st.optString("btn"), st.optBoolean("btnExact", true), 0, 1);
-        long start = System.currentTimeMillis(), end = start + st.optLong("timeout", 3000), lastOcr = 0;
-        Finder.Hit prev = null;
-        int settleTries = 0;
-        while (true) {
-            check();
-            List<Finder.Hit> all = f.all();
-            Finder.Hit[] pair = pair(all, row, btn);
-            long now = System.currentTimeMillis();
-            // the row can be readable while its button is not (心悦俱乐部: 去领取 is only on the picture)
-            if (pair == null && (now >= end || (now - start >= 1200 && now - lastOcr >= 2500))) {
-                all.addAll(f.ocrHits());
-                lastOcr = System.currentTimeMillis();
-                pair = pair(all, row, btn);
-            }
-            if (pair != null) {
-                Finder.Hit best = pair[1];
-                int tol = Math.max(8, best.h() / 3);
-                if (!"ocr".equals(best.pkg) && settleTries < 4 && (prev == null
-                        || Math.abs(prev.cx() - best.cx()) > tol || Math.abs(prev.cy() - best.cy()) > tol)) {
-                    settleTries++;
-                    prev = best;   // look once more before tapping: the list may still be moving
-                    pause(350);
-                    continue;
-                }
-                line("「" + pair[0].label + "」那一行：");
-                tapHit(best, best.cx(), best.cy());
-                pause(st.optLong("after", 1800));
-                return true;
-            }
-            if (System.currentTimeMillis() >= end) return false;
-            pause(400);
+        // the row can be readable while its button is not (心悦俱乐部: 去领取 is only on the picture),
+        // so the pair is looked for in both kinds of text together
+        Finder.Hit[] pair = seek(all -> pair(all, row, btn), st.optLong("timeout", 3000), true, st);
+        if (pair == null) return false;
+        for (int i = 0; i < 4 && !"ocr".equals(pair[1].pkg); i++) {
+            pause(350);   // look once more before tapping: the list may still be moving
+            Finder.Hit[] again = pair(f.all(), row, btn);
+            if (again == null) break;
+            int tol = Math.max(8, again[1].h() / 3);
+            boolean still = Math.abs(again[1].cx() - pair[1].cx()) <= tol && Math.abs(again[1].cy() - pair[1].cy()) <= tol;
+            pair = again;
+            if (still) break;
         }
+        line("「" + pair[0].label + "」那一行：");
+        tapHit(pair[1], pair[1].cx(), pair[1].cy());
+        pause(st.optLong("after", 1800));
+        return true;
     }
 
     /** The button closest to being on the same line as the row text: {row, button} or null. */
@@ -575,62 +591,46 @@ final class Engine extends Thread {
         Finder.Spec ref = st.has("sameRowAs")
                 ? new Finder.Spec(st.optString("sameRowAs"), st.optBoolean("refExact", true), 0, 1) : null;
         double tol = st.optDouble("rowTol", 4);
-        long start = System.currentTimeMillis(), end = start + st.optLong("timeout", 3000), lastOcr = 0;
-        while (true) {
-            check();
-            List<Finder.Hit> all = f.all();
-            List<Finder.Hit> anchors = anchors(all, anchor, ref, tol);
-            long now = System.currentTimeMillis();
-            if (anchors.isEmpty() && (now >= end || (now - start >= 1200 && now - lastOcr >= 2500))) {
-                all.addAll(f.ocrHits());
-                lastOcr = System.currentTimeMillis();
-                anchors = anchors(all, anchor, ref, tol);
-            }
-            if (!anchors.isEmpty()) {
-                Finder.Hit a = anchors.get(0);
-                if ("rightmost".equals(st.optString("pick"))) {
-                    for (Finder.Hit x : anchors) if (x.cx() > a.cx()) a = x;
-                }
-                Rect sc = s.screen();
-                int x = clamp(a.cx() + (int) Math.round(st.optDouble("dx", 0) * a.h()), sc.left + 2, sc.right - 2);
-                int y = clamp(a.cy() + (int) Math.round(st.optDouble("dy", 0) * a.h()), sc.top + 2, sc.bottom - 2);
-                tapAt(x, y, "「" + a.label + "」旁边");
-                pause(st.optLong("after", 1500));
-                return true;
-            }
-            if (System.currentTimeMillis() >= end) return false;
-            pause(400);
+        List<Finder.Hit> anchors = seek(all -> {
+            List<Finder.Hit> found = anchors(all, anchor, ref, tol);
+            return found.isEmpty() ? null : found;
+        }, st.optLong("timeout", 3000), true, st);
+        if (anchors == null) return false;
+        Finder.Hit a = anchors.get(0);
+        if ("rightmost".equals(st.optString("pick"))) {
+            for (Finder.Hit x : anchors) if (x.cx() > a.cx()) a = x;
         }
+        // dx/dy count in text heights, fx/fy in screen heights (steadier: OCR boxes vary in height)
+        Rect sc = s.screen();
+        int x = clamp(a.cx() + (int) Math.round(st.optDouble("dx", 0) * a.h() + st.optDouble("fx", 0) * sc.height()),
+                sc.left + 2, sc.right - 2);
+        int y = clamp(a.cy() + (int) Math.round(st.optDouble("dy", 0) * a.h() + st.optDouble("fy", 0) * sc.height()),
+                sc.top + 2, sc.bottom - 2);
+        tapAt(x, y, "「" + a.label + "」旁边");
+        pause(st.optLong("after", 1500));
+        return true;
     }
 
     private boolean tapAll(JSONObject st) {
         Finder.Spec sp = spec(st, "t");
         int max = st.optInt("max", 10);
         int scroll = st.optInt("scroll", 0);
-        boolean guard = st.optBoolean("guard", false);
-        Map<String, Integer> seen = new HashMap<>();
-        Map<String, Integer> rows = new HashMap<>();
+        Set<String> tapped = new HashSet<>();   // row text + place: the same one is never tapped twice
         int count = 0;
-        for (int i = 0; i < max; i++) {
+        while (count < max) {
             check();
-            Finder.Hit h = firstUnseen(sp, seen, guard);
+            Finder.Hit h = fresh(sp, tapped);
+            if (h == null && count > 0) {
+                pause(1200);                    // the list may not have been refreshed yet
+                h = fresh(sp, tapped);
+            }
             for (int k = 0; h == null && k < scroll; k++) {
-                swipe(st.optString("dir", "up"));
-                h = firstUnseen(sp, seen, guard);
+                if (!swipe(st.optString("dir", "up"))) break;
+                h = fresh(sp, tapped);
             }
             if (h == null) break;
-            if (guard) seen.put(key(h), 1);
             String row = rowText(h);
-            String rk = row + "@" + key(h);
-            if (rows.containsKey(rk)) {
-                line("「" + h.label + "」（" + row + "）点过一次还在原处，不再点");
-                seen.put(key(h), 1);
-                guard = true;
-                i--;
-                if (rows.size() > max) break;
-                continue;
-            }
-            rows.put(rk, 1);
+            tapped.add(row + "@" + key(h));
             line("这一行：" + (row.isEmpty() ? "（没读到行文字）" : row));
             tapHit(h, h.cx(), h.cy());
             count++;
@@ -642,10 +642,8 @@ final class Engine extends Thread {
         return true;
     }
 
-    private Finder.Hit firstUnseen(Finder.Spec sp, Map<String, Integer> seen, boolean guard) {
-        for (Finder.Hit h : f.findAny(sp)) {
-            if (!guard || !seen.containsKey(key(h))) return h;
-        }
+    private Finder.Hit fresh(Finder.Spec sp, Set<String> tapped) {
+        for (Finder.Hit h : f.findAny(sp)) if (!tapped.contains(rowText(h) + "@" + key(h))) return h;
         return null;
     }
 
@@ -668,10 +666,11 @@ final class Engine extends Thread {
     private boolean scrollTo(JSONObject st) {
         Finder.Spec sp = spec(st, "t");
         int max = st.optInt("max", 4);
-        if (waitFirst(sp, st.optLong("timeout", 1500)) != null) return true;
+        if (waitFirst(sp, st.optLong("timeout", 1500), true, st) != null) return true;
         for (int i = 0; i < max; i++) {
-            swipe(st.optString("dir", "up"));
-            if (waitFirst(sp, 600) != null) return true;
+            boolean moved = swipe(st.optString("dir", "up"));
+            if (waitFirst(sp, 0) != null) return true;
+            if (!moved) return false;     // end of the page
         }
         return false;
     }
@@ -682,14 +681,14 @@ final class Engine extends Thread {
                 (float) region(st, "tabRegion", 0, 0), (float) region(st, "tabRegion", 1, 1)) : null;
         int max = st.optInt("max", 3);
         for (int i = 0; i < max; i++) {
-            if (waitFirst(target, 1500) != null) return true;
+            if (waitFirst(target, 2500) != null) return true;
             if (tab != null && tapIfPresent(tab, 500)) {
-                pause(2500);
+                pause(1200);
                 continue;
             }
             s.pressBack();
             line("返回");
-            pause(2000);
+            pause(1200);
         }
         return waitFirst(target, 1500) != null;
     }
@@ -718,42 +717,123 @@ final class Engine extends Thread {
     private boolean tapIfPresent(Finder.Spec sp, long timeout) { return tapIfPresent(sp, timeout, true); }
 
     private boolean tapIfPresent(Finder.Spec sp, long timeout, boolean ocr) {
-        Finder.Hit h = waitFirst(sp, timeout, ocr);
+        Finder.Hit h = waitFirst(sp, timeout, ocr, null);
         if (h == null) return false;
         tapAt(h.cx(), h.cy(), h.label);
         return true;
     }
 
-    private Finder.Hit waitFirst(Finder.Spec sp, long timeout) { return waitFirst(sp, timeout, true); }
+    private Finder.Hit waitFirst(Finder.Spec sp, long timeout) { return waitFirst(sp, timeout, true, null); }
+
+    private Finder.Hit waitFirst(Finder.Spec sp, long timeout, boolean ocr, JSONObject st) {
+        return seek(all -> {
+            List<Finder.Hit> hits = f.filter(all, sp);
+            return hits.isEmpty() ? null : hits.get(0);
+        }, timeout, ocr, st);
+    }
 
     /**
-     * Accessibility text first, polled every 0.4 s. If it has nothing, the screenshot is read too:
-     * after 1.2 s, then every 2.5 s, and once more at the end (the result is cached until the next action).
+     * Looks for something until the timeout, but does not sit it out: once the page has finished
+     * changing and it is not there, the answer is "not there" at once. The page counts as finished when
+     * two looks in a row read the same words, nothing says 加载中, and the last tap has had its effect (the
+     * words changed, or 3.5 s passed – rule field "still"). Rule field "patient": wait the full timeout.
      */
-    private Finder.Hit waitFirst(Finder.Spec sp, long timeout, boolean ocr) {
-        long start = System.currentTimeMillis(), end = start + timeout, lastOcr = 0;
+    private <T> T seek(Function<List<Finder.Hit>, T> test, long timeout, boolean ocr, JSONObject st) {
+        boolean patient = st != null && st.optBoolean("patient");
+        long still = st == null ? 3500 : st.optLong("still", 3500);
+        long start = System.currentTimeMillis(), end = start + timeout;
+        Set<String> prev = null;
+        long prevAt = 0;
+        boolean bannerTried = false;
         while (true) {
             check();
-            List<Finder.Hit> hits = f.find(sp);
-            if (!hits.isEmpty()) return hits.get(0);
-            long now = System.currentTimeMillis();
-            if (ocr && (now >= end || (now - start >= 1200 && now - lastOcr >= 2500))) {
-                hits = f.filter(f.ocrHits(), sp);
-                lastOcr = System.currentTimeMillis();
-                if (!hits.isEmpty()) return hits.get(0);
+            List<Finder.Hit> all = f.all();
+            T hit = test.apply(all);
+            if (hit != null) return hit;
+            boolean last = System.currentTimeMillis() >= end;
+            if (ocr) {
+                // the first look may reuse the picture of the step before (nothing was tapped since)
+                all.addAll(f.ocrHits(prev == null ? 1500 : 500));
+                Set<String> words = see(all);
+                hit = test.apply(all);
+                if (hit != null) return hit;
+                long now = System.currentTimeMillis();
+                if (!patient && !last) {
+                    if (settledActions == s.actions && now - settledAt < 3000) last = true;   // already known to be finished
+                    else if (prev != null && now - prevAt >= 600 && finished(prev, words, now, still)) {
+                        settledActions = s.actions;
+                        settledAt = now;
+                        last = true;
+                    }
+                }
+                if (prev == null || now - prevAt >= 600) {
+                    prev = words;
+                    prevAt = now;
+                }
             }
-            if (System.currentTimeMillis() >= end) return null;
-            pause(400);
+            if (last && ocr && !bannerTried && s.banner() != null) {
+                bannerTried = true;       // a message banner may be covering it: move it away, look again
+                hideBanner();
+                prev = null;
+                end = Math.max(end, System.currentTimeMillis() + 1500);
+                continue;
+            }
+            if (last) return null;
+            pause(250);
         }
     }
 
-    /** A message banner (微信, QQ …) over the target would take the tap: wait for it to go, at most 8 s. */
+    /** Remembers the words on screen, and which ones were there before the last tap/swipe/back. */
+    private Set<String> see(List<Finder.Hit> all) {
+        Set<String> words = new HashSet<>();
+        for (Finder.Hit h : all) words.add(h.label);
+        if (s.actions != seenActions) {
+            seenBefore = seenNow;
+            seenActions = s.actions;
+        }
+        seenNow = words;
+        return words;
+    }
+
+    private boolean finished(Set<String> prev, Set<String> words, long now, long still) {
+        if (words.size() < 5) return false;                    // blank or splash page
+        for (String w : words) {
+            if (w.contains("正在抽取")) return false;
+            // short labels only: 「礼包领取中」 is a progress text, 「…特权福利限时领取中」 is an ad line
+            for (String b : BUSY) if (w.contains(b) && w.length() <= b.length() + 5) return false;
+        }
+        long since = now - s.actionAt;
+        if (since < 1200 || alike(prev, words) < 0.8) return false;
+        return s.actionWasSwipe || since >= still || alike(seenBefore, words) < 0.7;
+    }
+
+    /** Share of words two looks have in common, 0..1. */
+    private static double alike(Set<String> a, Set<String> b) {
+        if (a.isEmpty() && b.isEmpty()) return 1;
+        int both = 0;
+        for (String x : a) if (b.contains(x)) both++;
+        return both / (double) (a.size() + b.size() - both);
+    }
+
+    /** Swipes a message banner up out of the way (the message stays in the notification shade). */
+    private void hideBanner() {
+        Rect b = s.banner();
+        if (b == null) return;
+        line("有消息横幅挡着，往上划走");
+        s.swipeKeepingPage(b.centerX(), b.centerY(), b.centerX(), s.screen().top + 1, 120);
+        long end = System.currentTimeMillis() + 6000;
+        while (System.currentTimeMillis() < end && s.banner() != null) pause(250);
+        pause(200);
+        f.forgetPicture();
+    }
+
+    /** A message banner (微信, QQ …) over the target would take the tap. */
     private void waitForBanner(int x, int y) {
-        if (!s.bannerAt(x, y)) return;
-        line("有消息横幅挡住了要点的位置，等它消失");
-        long end = System.currentTimeMillis() + 8000;
-        while (System.currentTimeMillis() < end && s.bannerAt(x, y)) pause(400);
-        pause(300);
+        for (int i = 0; i < 2; i++) {
+            Rect b = s.banner();
+            if (b == null || !b.contains(x, y)) return;
+            hideBanner();
+        }
     }
 
     private static String forbidden(String label) {
@@ -778,18 +858,21 @@ final class Engine extends Thread {
         if (!s.tap(x, y)) throw new Fail("系统不让点屏幕（无障碍手势被拒绝），请在体检里检查无障碍是否开着");
     }
 
-    private void swipe(String dir) {
+    /** Swipes; false when the page did not move (its end, or it cannot scroll). */
+    private boolean swipe(String dir) {
         String before = signature();
         doSwipe(dir);
-        String after = signature();
-        line("滑动 " + dir + (!before.isEmpty() && before.equals(after) ? "（页面没动，可能到头了或滑不动）" : ""));
-        pause(200);
+        boolean moved = before.isEmpty() || !before.equals(signature());
+        line("滑动 " + dir + (moved ? "" : "（页面没动，到头了）"));
+        return moved;
     }
 
-    /** Accessibility text on screen with positions; empty when the app exposes none. */
+    /** The words on screen and roughly where they are. */
     private String signature() {
+        List<Finder.Hit> all = f.all();
+        if (all.size() < 12) all.addAll(f.ocrHits(1500));   // the app exposes (almost) no text
         StringBuilder b = new StringBuilder();
-        for (Finder.Hit h : f.all()) b.append(h.label).append(h.cy()).append(';');
+        for (Finder.Hit h : all) b.append(h.label).append(h.cy() / 24).append(',').append(h.cx() / 24).append(';');
         return b.toString();
     }
 
@@ -809,7 +892,7 @@ final class Engine extends Thread {
             default:
                 s.swipe(cx, sc.top + (int) (h * 0.72), cx, sc.top + (int) (h * 0.35), 450);
         }
-        pause(1100);
+        pause(700);
     }
 
     private Finder.Spec spec(JSONObject st, String key) {

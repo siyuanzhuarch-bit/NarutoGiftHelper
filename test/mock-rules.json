@@ -1,6 +1,6 @@
 {
  "version": 999,
- "minApp": 6,
+ "minApp": 7,
  "updated": "test",
  "note": "emulator test rules for the mock app",
  "platforms": [
@@ -277,6 +277,61 @@
      "exact": true,
      "after": 1000,
      "ok": "顶部按钮已点"
+    }
+   ]
+  },
+  {
+   "id": "speed",
+   "name": "速度测试",
+   "maxSeconds": 90,
+   "steps": [
+    {
+     "op": "launch",
+     "app": "礼包测试",
+     "packages": [
+      "com.siyuan.giftmock"
+     ],
+     "wait": 500
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3
+    },
+    {
+     "op": "tap",
+     "t": "慢加载",
+     "exact": true,
+     "after": 300
+    },
+    {
+     "op": "if",
+     "exists": "慢速礼包到了",
+     "timeout": 15000,
+     "then": [
+      {
+       "op": "note",
+       "msg": "等到了慢加载"
+      }
+     ],
+     "else": [
+      {
+       "op": "note",
+       "msg": "没等到慢加载",
+       "level": "warn"
+      }
+     ]
+    },
+    {
+     "op": "if",
+     "exists": "没有这个甲",
+     "timeout": 20000
+    },
+    {
+     "op": "if",
+     "exists": "没有这个乙",
+     "timeout": 20000
     }
    ]
   },

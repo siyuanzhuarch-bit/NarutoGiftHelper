@@ -92,6 +92,12 @@ public class MockActivity extends Activity {
         l.addView(label("图片入口"), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         l.addView(button("同意", () -> mark("agree")));
+        TextView slow = label("");
+        l.addView(button("慢加载", () -> {
+            slow.setText("加载中");
+            slow.postDelayed(() -> slow.setText("慢速礼包到了"), 6000);
+        }));
+        l.addView(slow);
         l.addView(button("弹消息", () -> {
             android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
             nm.createNotificationChannel(new android.app.NotificationChannel("msg", "msg",

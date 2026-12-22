@@ -18,7 +18,8 @@ OPS = {
 KNOWN = {"op", "t", "exact", "region", "timeout", "after", "optional", "fail", "ok", "then", "else", "each",
          "app", "packages", "wait", "fresh", "homeFirst", "icon", "folder", "pages", "ms", "row", "btn", "btnExact",
          "anchor", "sameRowAs", "refExact", "rowTol", "pick", "dx", "dy", "max", "scroll", "guard", "report",
-         "dir", "times", "exists", "not", "tab", "tabRegion", "msg", "level", "evidence", "closers", "adCues"}
+         "dir", "times", "exists", "not", "tab", "tabRegion", "msg", "level", "evidence", "closers", "adCues",
+         "patient", "still", "calm", "fx", "fy"}
 TEXT_KEYS = ("t", "row", "anchor", "exists", "sameRowAs", "tab", "btn")
 errors = []
 

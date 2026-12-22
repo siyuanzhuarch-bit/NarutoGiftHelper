@@ -50,6 +50,19 @@ if runs:
     need("banner-posted" in marks, "message banner was posted")
     need("top-button" in marks and "banner-opened" not in marks, "tap under a message banner reached the app, not the message")
     print("   waited for the banner:", any("横幅" in x for x in bn.get("log", [])))
+    sp = r1.get("speed", {})
+    print("   speed:", sp.get("status"), sp.get("notes"), sp.get("error"))
+    need("等到了慢加载" in sp.get("notes", []), "a page that says 加载中 for 6 s is waited for")
+
+    def at(word):
+        for x in sp.get("log", []):
+            if word in x:
+                h, mi, se = x[:8].split(":")
+                return int(h) * 3600 + int(mi) * 60 + int(se)
+        return None
+    t0, t1, t2 = at("慢速礼包到了"), at("没有这个甲"), at("没有这个乙")
+    print("   seconds to decide 'not there':", None if None in (t0, t1, t2) else (t1 - t0, t2 - t1))
+    need(None not in (t0, t1, t2) and t1 - t0 <= 6 and t2 - t1 <= 2, "missing text (20 s timeout) decided within 6 s, the next one within 2 s")
     miss = r1.get("missing", {})
     print("   missing:", miss.get("status"), miss.get("error"))
     need(miss.get("status") == "FAIL" and "这个应用不存在" in miss.get("error", ""), "missing app → FAIL with a clear reason")

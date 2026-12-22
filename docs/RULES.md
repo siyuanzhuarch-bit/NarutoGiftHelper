@@ -17,6 +17,8 @@ App 每天自动拉取 main 上的规则；`version` 更大、且 `minApp` ≤ A
 | 字段 | 作用 |
 |---|---|
 | `timeout` | 最多等多少毫秒让它出现（默认 5000，`tapRow`/`tapNear` 3000） |
+| `patient` | true 时老老实实等满 `timeout`。默认：页面已经停稳（连续两次读到的字一样、没有「加载中」、上次点击已起作用）还没有，就立刻当作没有（App 1.2.0+） |
+| `still` | 点了以后页面毫无变化，过多少毫秒就算点击没起作用（默认 3500） |
 | `after` | 点完等多少毫秒（默认 1500，会随机 ±15%） |
 | `optional` | 找不到就跳过，不算失败 |
 | `fail` | 找不到时报给用户的话（这一步不是 optional 时，整个平台记为失败并自动截图） |
@@ -31,12 +33,12 @@ App 每天自动拉取 main 上的规则；`version` 更大、且 `minApp` ≤ A
 | `desktop` | `icon` | 回桌面点图标；图标在 `folder`（默认「文件夹」）里也能找到；找不到会左右翻 `pages` 页 |
 | `tap` | `t` | 点这段字的中心；`dx`/`dy` 按字高的倍数偏移 |
 | `tapRow` | `row`, `btn` | 点和 `row` 在同一行的按钮 `btn`（默认完全匹配），用于「任务名 … 去完成」 |
-| `tapNear` | `anchor` | 点 `anchor` 偏移 `dx`/`dy`（字高倍数）处，给没有字的图片按钮用。`sameRowAs` 限定在某段字同一行附近（容差 `rowTol` 倍字高），`pick: "rightmost"` 取最右边那个 |
+| `tapNear` | `anchor` | 点 `anchor` 偏移 `dx`/`dy`（字高倍数）处，给没有字的图片按钮用。`fx`/`fy` 按屏幕高度的比例偏移（比字高稳定）。`sameRowAs` 限定在某段字同一行附近（容差 `rowTol` 倍字高），`pick: "rightmost"` 取最右边那个 |
 | `tapAll` | `t` | 反复点所有这样的按钮，最多 `max` 次；找不到时往下翻 `scroll` 次；`guard: true` 时同一位置不重复点；每点一次执行 `each`；`report` 里的 `{n}` 换成次数 |
 | `if` | `exists` | 有这段字就做 `then`，否则 `else`（`not: true` 反过来） |
 | `scrollTo` | `t` | 翻页直到看到它，最多 `max` 次，`dir` 为 `up`（默认，往下翻内容）或 `down` |
 | `backTo` | `t` | 按返回直到看到 `t`；有 `tab` 时优先点底部那个标签（`tabRegion`） |
-| `clearPopups` | `t` | 关掉开屏广告/弹窗，直到看到 `t`（首页上的一个词）。有「跳过/关闭/我知道了…」（`closers`）就点；有广告词「立即前往/立即下载…」（`adCues`）就按返回；返回把 App 退出了会重新打开。最多 `max` 次（默认 3）。注意：弹窗后面变暗的字也读得到，所以先看有没有广告词（App 1.1.0+） |
+| `clearPopups` | `t` | 关掉开屏广告/弹窗，直到看到 `t`（首页上的一个词）。有「跳过/关闭/我知道了…」（`closers`）就点；有广告词「立即前往/立即下载…」（`adCues`）就按返回；返回把 App 退出了会重新打开。最多 `max` 次（默认 3）。`timeout` 是等页面出现的时间，`calm` 是首页出现后还要多久没有弹窗才算数。注意：弹窗后面变暗的字也读得到，所以先看有没有广告词（App 1.1.0+） |
 | `swipe` |  | `dir`：up/down/left/right，`times` 次 |
 | `back` / `home` / `wait` |  | 返回 / 回桌面 / 等 `ms` 毫秒 |
 | `note` | `msg` | 记一条结果，`level`：ok / warn / fail。warn 和 fail 会自动截图 |

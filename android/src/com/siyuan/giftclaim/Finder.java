@@ -119,9 +119,14 @@ final class Finder {
     }
 
     /** Text read from a screenshot; cached until the next tap/swipe/back (or 1.5 s). Empty if unavailable. */
-    List<Hit> ocrHits() {
+    List<Hit> ocrHits() { return ocrHits(1500); }
+
+    void forgetPicture() { ocrCache = null; }
+
+    /** maxAge: how old (ms) an earlier reading may be, if nothing was tapped since. */
+    List<Hit> ocrHits(long maxAge) {
         int v = service.actions;
-        if (ocrCache != null && v == ocrVersion && System.currentTimeMillis() - ocrAt < 1500) return ocrCache;
+        if (ocrCache != null && v == ocrVersion && System.currentTimeMillis() - ocrAt < maxAge) return ocrCache;
         List<Hit> out = new ArrayList<>();
         Ocr engine = ocr(service);
         if (engine == null) return out;
@@ -153,12 +158,6 @@ final class Finder {
     List<Hit> findAny(Spec spec) {
         List<Hit> hits = find(spec);
         return hits.isEmpty() ? filter(ocrHits(), spec) : hits;
-    }
-
-    List<Hit> allWithOcr() {
-        List<Hit> all = all();
-        all.addAll(ocrHits());
-        return all;
     }
 
     /** Every visible piece of text, top window first. */
