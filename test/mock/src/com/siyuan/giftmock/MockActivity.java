@@ -27,6 +27,7 @@ public class MockActivity extends Activity {
         super.onCreate(state);
         String page = getIntent().getStringExtra("page");
         if ("ads".equals(page)) ads();
+        else if ("guide".equals(page)) guide();
         else if ("tasks".equals(page)) tasks();
         else if ("detail".equals(page)) detail();
         else home();
@@ -135,8 +136,36 @@ public class MockActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if ("ads".equals(getIntent().getStringExtra("page"))) mark("ads-back");   // Back does nothing here
+        String page = getIntent().getStringExtra("page");
+        if ("ads".equals(page) || "guide".equals(page)) mark(page + "-back");   // Back does nothing here
         else super.onBackPressed();
+    }
+
+    /**
+     * 12-23 on the tablet: a new-feature guide only 下一步 closes (掌上道聚城; three pages, same place), then a page
+     * whose container carries the button's text while the real button is drawn at the bottom (心悦俱乐部).
+     */
+    private void guide() {
+        android.widget.FrameLayout f = new android.widget.FrameLayout(this);
+        LinearLayout p = column();
+        p.setContentDescription("一键领取");
+        p.setOnClickListener(v -> mark("page-centre"));
+        p.addView(label("引导后的首页"));
+        p.addView(new View(this), new LinearLayout.LayoutParams(10, 0, 1));
+        p.addView(drawn("一键领取", 0xffb08040, () -> mark("real-button")),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)));
+        f.addView(p);
+        android.widget.FrameLayout cover = new android.widget.FrameLayout(this);
+        cover.setBackgroundColor(0xcc303030);
+        cover.setClickable(true);
+        int[] left = {3};
+        View next = drawn("下一步", 0xff806000, () -> {
+            mark("next");
+            if (--left[0] == 0) f.removeView(cover);
+        });
+        cover.addView(next, new android.widget.FrameLayout.LayoutParams(dp(260), dp(80), android.view.Gravity.CENTER));
+        f.addView(cover);
+        setContentView(f);
     }
 
     private void home() {
@@ -157,6 +186,7 @@ public class MockActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         l.addView(button("同意", () -> mark("agree")));
         l.addView(button("看广告页", () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", "ads"))));
+        l.addView(button("看引导页", () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", "guide"))));
         TextView slow = label("");
         l.addView(button("慢加载", () -> {
             slow.setText("加载中");

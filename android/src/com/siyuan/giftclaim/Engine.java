@@ -40,6 +40,9 @@ final class Engine extends Thread {
     static final String[] CLOSERS = {"跳过", "关闭", "我知道了", "知道了", "以后再说", "下次再说", "稍后再说", "暂不",
             "残忍拒绝", "不感兴趣", "取消关注"};
 
+    /** Buttons that lead through a new-feature guide; Back does not close it (掌上道聚城 12-23). */
+    static final String[] NEXTS = {"下一步", "下步"};   // OCR sometimes loses the 一
+
     static final class Fail extends RuntimeException {
         Fail(String m) { super(m); }
     }
@@ -126,6 +129,8 @@ final class Engine extends Thread {
                 } catch (Stopped e) {
                     cur.status = RunReport.STOPPED;
                     cur.error = "已停止";
+                    // the user stops when something is stuck: keep the screen, so no screenshot by hand is needed
+                    if (GiftService.ready()) evidence("stopped", "运行中被停止：" + stopReason);
                     break;
                 } catch (RuntimeException e) {
                     cur.status = RunReport.FAIL;
@@ -409,7 +414,9 @@ final class Engine extends Thread {
         int closed = 0;
         List<Finder.Hit> triedClosers = new ArrayList<>();
         boolean rings = st.optBoolean("ring", true);
-        int ringTaps = 0, adBacks = 0;
+        List<String> nexts = words(st, "nexts", NEXTS);
+        int ringTaps = 0, adBacks = 0, nextTaps = 0;
+        boolean stuckSaved = false;
         long closerAt = 0;
         long since = System.currentTimeMillis(), clearSince = 0;
         while (true) {
@@ -417,12 +424,25 @@ final class Engine extends Thread {
             // text behind a dimmed popup is still readable, so a visible marker alone does not prove
             // there is no popup: look for close words and ad words first
             List<Finder.Hit> all = f.all();
+            all.removeIf(f::pageSized);
             all.addAll(f.ocrHits(250));
             see(all);
             Finder.Hit close = firstShort(all, closers), ad = firstShort(all, cues);
             long now = System.currentTimeMillis();
-            int[] ring = rings && close == null && ringTaps < 3 ? f.closeRing() : null;
-            if (close == null && ad == null && ring == null) {
+            Finder.Hit next = close == null ? firstShort(all, nexts) : null;
+            if (next != null && nextTaps < 8) {
+                // each page of the guide may have the button in the same place, so the same spot is tapped again
+                nextTaps++;
+                clearSince = 0;
+                line("有新手引导，点「" + next.label + "」" + (next.pkg.equals("ocr") ? "（截图识别）" : ""));
+                if (nextTaps == 1) cur.note("点掉了新手引导");
+                tapAt(next.cx(), next.cy(), next.label);
+                pause(1500);
+                since = System.currentTimeMillis();
+                continue;
+            }
+            int[] ring = rings && close == null && next == null && ringTaps < 3 ? f.closeRing() : null;
+            if (close == null && ad == null && ring == null && next == null) {
                 if (!f.filter(all, marker).isEmpty()) {
                     if (clearSince == 0) clearSince = now;
                     if (now - clearSince >= calm) {
@@ -469,6 +489,10 @@ final class Engine extends Thread {
                 s.pressBack();
             } else {
                 line("还没到「" + marker.show() + "」，按返回");
+                if (!stuckSaved) {
+                    stuckSaved = true;       // something unknown is in the way: show what it was
+                    evidence("stuck", "等不到「" + marker.show() + "」");
+                }
                 s.pressBack();
             }
             pause(1500);

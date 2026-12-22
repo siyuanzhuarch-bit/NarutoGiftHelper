@@ -67,6 +67,10 @@ if runs:
     print("   ads:", ad.get("status"), ad.get("notes"), ad.get("error"))
     need("两个广告都关了" in ad.get("notes", []) and "skip" in marks and "ring-closed" in marks, "opening ad skipped, cut-off close ring tapped")
     need("popup-clicked" not in marks, "the popup's picture was never tapped")
+    gd = r1.get("guide", {})
+    print("   guide:", gd.get("status"), gd.get("notes"), gd.get("error"))
+    need(gd.get("status") == "OK" and marks.count("next") == 3 and "guide-back" not in marks, "new-feature guide: 下一步 tapped through all 3 pages, no Back")
+    need("real-button" in marks and "page-centre" not in marks, "page-sized 一键领取 ignored, the drawn button at the bottom tapped")
     miss = r1.get("missing", {})
     print("   missing:", miss.get("status"), miss.get("error"))
     need(miss.get("status") == "FAIL" and "这个应用不存在" in miss.get("error", ""), "missing app → FAIL with a clear reason")
@@ -88,6 +92,7 @@ if len(runs) >= 3:
     p = runs[2]["platforms"][0] if runs[2]["platforms"] else {}
     print("   slow:", p.get("status"), runs[2].get("stop"))
     need(p.get("status") == "STOPPED" and "停止" in runs[2].get("stop", ""), "on-screen 停止 button stopped the run")
+    need(any("stopped" in f for f in p.get("files", [])), "the screen at the moment of stopping was saved")
 
 try:
     names = tarfile.open(f"{out}/diag.tar").getnames()

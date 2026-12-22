@@ -250,9 +250,21 @@ final class Finder {
         for (Hit h : hits) {
             float y = (h.cy() - screen.top) / (float) Math.max(1, screen.height());
             if (y < spec.top || y > spec.bottom) continue;
+            if (pageSized(h)) continue;
             if (spec.matches(h.label)) out.add(h);
         }
         return out;
+    }
+
+    /**
+     * A short label on a box that covers much of the page: a container described by its button's text
+     * (心悦俱乐部 12-23: 「一键领取」 was 1199x1331, so its centre was an empty spot far above the button).
+     * Its place says nothing, so it is never matched; the picture then gives the real button.
+     */
+    boolean pageSized(Hit h) {
+        Rect screen = service.screen();
+        return !"ocr".equals(h.pkg) && h.label.length() <= 12
+                && h.r.width() > screen.width() * 0.3f && h.r.height() > screen.height() * 0.3f;
     }
 
     /** Text dump for diagnostics: package names and each text with its position. */
