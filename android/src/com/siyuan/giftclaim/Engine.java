@@ -419,6 +419,9 @@ final class Engine extends Thread {
         boolean stuckSaved = false;
         long closerAt = 0;
         long since = System.currentTimeMillis(), clearSince = 0;
+        final long began = since;
+        long dimSince = 0, dimBackAt = 0;
+        boolean busySaid = false;
         while (true) {
             check();
             // text behind a dimmed popup is still readable, so a visible marker alone does not prove
@@ -440,6 +443,42 @@ final class Engine extends Thread {
                 pause(1500);
                 since = System.currentTimeMillis();
                 continue;
+            }
+            if (close == null && ad == null) {
+                // Back on a page that is still loading only loses it (掌上道聚城 12-24), so wait instead
+                String busy = busyWord(all);
+                if (busy != null && now - began < 60000) {
+                    if (!busySaid) line("页面显示「" + busy + "」，继续等");
+                    busySaid = true;
+                    clearSince = 0;
+                    since = now;
+                    pause(400);
+                    continue;
+                }
+                if (!f.dimmed()) {
+                    dimSince = 0;
+                } else {
+                    if (dimSince == 0) {
+                        dimSince = now;
+                        line("页面发灰，弹窗还没加载出来");
+                    }
+                    if (dimBackAt == 0 ? now - dimSince < 1500 : now - dimBackAt < 1000) {
+                        clearSince = 0;
+                        since = now;
+                        pause(400);
+                        continue;
+                    }
+                    if (dimBackAt == 0) {
+                        evidence("dim", "页面发灰，弹窗还没加载出来");
+                        line("不等它了，直接按返回关掉");
+                        s.pressBack();
+                        pause(900);
+                        reopenIfLeft(triedClosers);
+                        dimBackAt = System.currentTimeMillis();
+                        continue;
+                    }
+                    // still grey after Back: go on, the next tap on the grey layer usually closes it
+                }
             }
             int[] ring = rings && close == null && next == null && ringTaps < 3 ? f.closeRing() : null;
             if (close == null && ad == null && ring == null && next == null) {
@@ -496,15 +535,27 @@ final class Engine extends Thread {
                 s.pressBack();
             }
             pause(1500);
-            if (lastPkg != null && !f.foreground().contains(lastPkg)) {
-                line("返回把「" + lastApp + "」退出去了，重新打开");
-                triedClosers.clear();
-                s.launch(lastApp, lastPkgs, false);
-                inFront(lastPkg, 8000);
-                pause(1000);
-            }
+            reopenIfLeft(triedClosers);
             since = System.currentTimeMillis();
         }
+    }
+
+    private void reopenIfLeft(List<Finder.Hit> triedClosers) {
+        if (lastPkg == null || f.foreground().contains(lastPkg)) return;
+        line("返回把「" + lastApp + "」退出去了，重新打开");
+        triedClosers.clear();
+        s.launch(lastApp, lastPkgs, false);
+        inFront(lastPkg, 8000);
+        pause(1000);
+    }
+
+    /** The label that says the page is still working, or null. */
+    private static String busyWord(List<Finder.Hit> hits) {
+        // short labels only: 「礼包领取中」 is a progress text, 「…特权福利限时领取中」 is an ad line
+        for (Finder.Hit h : hits) {
+            for (String b : BUSY) if (h.label.contains(b) && h.label.length() <= b.length() + 8) return h.label;
+        }
+        return null;
     }
 
     private static List<String> words(JSONObject st, String key, String[] dflt) {
@@ -662,6 +713,9 @@ final class Engine extends Thread {
         int scroll = st.optInt("scroll", 0);
         Set<String> tapped = new HashSet<>();   // row text + place: the same one is never tapped twice
         int count = 0;
+        if (st.optBoolean("batch")) {
+            count = tapBatch(sp, max, st.optLong("after", 1500));
+        }
         while (count < max) {
             check();
             Finder.Hit h = fresh(sp, tapped);
@@ -687,6 +741,36 @@ final class Engine extends Thread {
         if (st.has("report")) cur.note(st.optString("report").replace("{n}", String.valueOf(count)));
         line("「" + sp.show() + "」共点了 " + count + " 次");
         return true;
+    }
+
+    /**
+     * Taps every match on the screen in one go, from the bottom up: a claimed row leaves the list and only the
+     * rows below it move, so the ones still to tap stay where they were read. Up to three rounds, because a tap can be
+     * lost while the claim before it is being sent.
+     */
+    private int tapBatch(Finder.Spec sp, int max, long after) {
+        int count = 0;
+        for (int round = 0; round < 3 && count < max; round++) {
+            check();
+            List<Finder.Hit> hits = new ArrayList<>(f.findAny(sp));
+            if (hits.isEmpty()) break;
+            hits.sort((a, b) -> b.cy() - a.cy());
+            final Finder.Hit low = hits.get(0);
+            Finder.Hit still = settle(all -> nearest(f.filter(all, sp), low), low);
+            if (Math.abs(still.cy() - low.cy()) > 12) {
+                hits = new ArrayList<>(f.findAny(sp));       // it was still gliding: read the places again
+                hits.sort((a, b) -> b.cy() - a.cy());
+            }
+            line("一次点完这一屏的 " + hits.size() + " 个「" + sp.show() + "」");
+            for (Finder.Hit h : hits) {
+                if (count >= max) break;
+                tapHit(h, h.cx(), h.cy());
+                count++;
+                pause(700);
+            }
+            pause(after);
+        }
+        return count;
     }
 
     private Finder.Hit fresh(Finder.Spec sp, Set<String> tapped) {
@@ -727,15 +811,30 @@ final class Engine extends Thread {
         Finder.Spec tab = st.has("tab") ? new Finder.Spec(st.optString("tab"), true,
                 (float) region(st, "tabRegion", 0, 0), (float) region(st, "tabRegion", 1, 1)) : null;
         int max = st.optInt("max", 3);
+        long leave = st.optLong("leave", 0);
+        boolean away = false;
+        if (leave > 0) {
+            // just opened something that only has to be opened: the moment this page is gone, go back
+            // without waiting for the new one to load
+            long end = System.currentTimeMillis() + leave;
+            while (!away && System.currentTimeMillis() < end) {
+                away = waitFirst(target, 0) == null;
+                if (!away) pause(120);
+            }
+            if (!away) {
+                line("页面没有跳转");
+                return true;
+            }
+        }
         for (int i = 0; i < max; i++) {
-            if (waitFirst(target, 2500) != null) return true;
-            if (tab != null && tapIfPresent(tab, 500)) {
-                pause(1200);
+            if (!(away && i == 0) && waitFirst(target, 2500) != null) return true;
+            if (tab != null && tapIfPresent(tab, away && i == 0 ? 0 : 500)) {
+                pause(700);
                 continue;
             }
             s.pressBack();
             line("返回");
-            pause(1200);
+            pause(700);
         }
         return waitFirst(target, 1500) != null;
     }

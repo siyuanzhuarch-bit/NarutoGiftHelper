@@ -28,6 +28,7 @@ public class MockActivity extends Activity {
         String page = getIntent().getStringExtra("page");
         if ("ads".equals(page)) ads();
         else if ("guide".equals(page)) guide();
+        else if ("late".equals(page)) late();
         else if ("tasks".equals(page)) tasks();
         else if ("detail".equals(page)) detail();
         else home();
@@ -137,7 +138,10 @@ public class MockActivity extends Activity {
     @Override
     public void onBackPressed() {
         String page = getIntent().getStringExtra("page");
-        if ("ads".equals(page) || "guide".equals(page)) mark(page + "-back");   // Back does nothing here
+        if ("late".equals(page) && greyLayer != null && greyLayer.getParent() != null) {
+            mark("late-grey-back");
+            ((ViewGroup) greyLayer.getParent()).removeView(greyLayer);
+        } else if ("ads".equals(page) || "guide".equals(page) || "late".equals(page)) mark(page + "-back");   // Back does nothing here
         else super.onBackPressed();
     }
 
@@ -168,6 +172,51 @@ public class MockActivity extends Activity {
         setContentView(f);
     }
 
+    /**
+     * 12-24 on the tablet: 数据加载中 for longer than the rule's timeout, then a grey layer whose popup would
+     * arrive 5 s later (掌上道聚城; Back closes it at once), then a popup that swallows the first tap on the entry (心悦俱乐部).
+     */
+    private View greyLayer;
+
+    private void late() {
+        LinearLayout w = column();
+        w.addView(label("数据加载中，请稍后..."));
+        setContentView(w);
+        w.postDelayed(() -> {
+            android.widget.FrameLayout f = new android.widget.FrameLayout(this);
+            LinearLayout p = column();
+            p.addView(label("慢首页"));
+            int[] taps = {0};
+            p.addView(button("礼包中心", () -> {
+                mark("late-entry" + ++taps[0]);
+                if (taps[0] == 1) {
+                    LinearLayout pop = column();
+                    pop.setClickable(true);
+                    pop.addView(label("新活动上线"));
+                    pop.addView(button("知道了", () -> {
+                        mark("late-popup-closed");
+                        f.removeView(pop);
+                    }));
+                    f.addView(pop);
+                } else {
+                    p.addView(label("礼包页打开了"));
+                }
+            }));
+            f.addView(p);
+            android.widget.FrameLayout grey = new android.widget.FrameLayout(this);
+            greyLayer = grey;
+            grey.setBackgroundColor(0xc0000000);
+            grey.setClickable(true);
+            grey.setOnClickListener(v -> mark("late-grey-tapped"));
+            f.addView(grey);
+            grey.postDelayed(() -> grey.addView(button("关闭", () -> {
+                mark("late-ad-closed");
+                f.removeView(grey);
+            }), new android.widget.FrameLayout.LayoutParams(dp(300), dp(120), android.view.Gravity.CENTER)), 5000);
+            setContentView(f);
+        }, 12000);
+    }
+
     private void home() {
         LinearLayout l = column();
         l.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
@@ -187,6 +236,7 @@ public class MockActivity extends Activity {
         l.addView(button("同意", () -> mark("agree")));
         l.addView(button("看广告页", () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", "ads"))));
         l.addView(button("看引导页", () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", "guide"))));
+        l.addView(button("看慢首页", () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", "late"))));
         TextView slow = label("");
         l.addView(button("慢加载", () -> {
             slow.setText("加载中");

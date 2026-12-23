@@ -129,6 +129,25 @@ final class Finder {
     /** Where the round close button of a popup is in the picture last read, or null. */
     int[] closeRing() { return picture == null ? null : CloseRing.find(picture, pictureW, pictureH); }
 
+    /**
+     * Whether the picture last read is covered by a grey layer with nothing bright on it: a popup whose content
+     * has not loaded yet (掌上道聚城 12-24: the brightest 2% were 77 of 255; every normal page and popup is above 240).
+     */
+    boolean dimmed() {
+        if (picture == null) return false;
+        Rect strip = service.overlay == null ? null : service.overlay.rect();
+        int n = 0, bright = 0;
+        for (int y = pictureH * 7 / 100; y < pictureH * 93 / 100; y += 8) {
+            for (int x = 0; x < pictureW; x += 8) {
+                if (strip != null && strip.contains(x, y)) continue;
+                int c = picture[y * pictureW + x];
+                n++;
+                if (((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10 >= 130) bright++;
+            }
+        }
+        return n > 0 && bright * 100 < n * 2;
+    }
+
     /** maxAge: how old (ms) an earlier reading may be, if nothing was tapped since. */
     List<Hit> ocrHits(long maxAge) {
         int v = service.actions;

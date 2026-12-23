@@ -1,6 +1,6 @@
 {
  "version": 999,
- "minApp": 9,
+ "minApp": 10,
  "updated": "test",
  "note": "emulator test rules for the mock app",
  "platforms": [
@@ -153,13 +153,38 @@
      ]
     },
     {
+     "op": "tapRow",
+     "row": "今日浏览1个帖子",
+     "btn": "去完成",
+     "after": 300,
+     "then": [
+      {
+       "op": "backTo",
+       "t": "任务列表",
+       "exact": true,
+       "region": [
+        0,
+        0.3
+       ],
+       "max": 3,
+       "leave": 4000,
+       "fail": "点开就返回，回不到任务列表"
+      },
+      {
+       "op": "note",
+       "msg": "点开就返回成功"
+      }
+     ]
+    },
+    {
      "op": "tapAll",
      "t": "领取",
      "exact": true,
      "max": 6,
      "scroll": 5,
      "after": 1000,
-     "report": "领取 {n} 次"
+     "report": "领取 {n} 次",
+     "batch": true
     },
     {
      "op": "scrollTo",
@@ -413,6 +438,145 @@
      "after": 1000,
      "ok": "底部真按钮已点",
      "fail": "没找到底部的一键领取"
+    }
+   ]
+  },
+  {
+   "id": "late",
+   "name": "慢页面测试",
+   "maxSeconds": 150,
+   "steps": [
+    {
+     "op": "launch",
+     "app": "礼包测试",
+     "packages": [
+      "com.siyuan.giftmock"
+     ],
+     "wait": 500
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3
+    },
+    {
+     "op": "tap",
+     "t": "看慢首页",
+     "exact": true,
+     "after": 500
+    },
+    {
+     "op": "clearPopups",
+     "t": "慢首页",
+     "exact": true,
+     "max": 4,
+     "timeout": 5000,
+     "calm": 1500,
+     "fail": "没等到慢首页"
+    },
+    {
+     "op": "tap",
+     "t": "礼包中心",
+     "exact": true,
+     "timeout": 5000,
+     "after": 1000
+    },
+    {
+     "op": "if",
+     "exists": "re:礼包页打开了",
+     "timeout": 20000,
+     "still": 7000,
+     "else": [
+      {
+       "op": "note",
+       "msg": "礼包中心没点进去，关掉弹窗再点",
+       "evidence": true
+      },
+      {
+       "op": "clearPopups",
+       "t": "re:礼包页打开了|^慢首页$",
+       "max": 4,
+       "timeout": 15000,
+       "calm": 2000,
+       "fail": "关不掉弹窗，进不了礼包中心"
+      },
+      {
+       "op": "if",
+       "exists": "re:礼包页打开了",
+       "timeout": 1500,
+       "still": 500,
+       "else": [
+        {
+         "op": "tap",
+         "t": "礼包中心",
+         "exact": true,
+         "timeout": 5000,
+         "after": 1000
+        },
+        {
+         "op": "if",
+         "exists": "re:礼包页打开了",
+         "timeout": 20000,
+         "still": 7000,
+         "else": [
+          {
+           "op": "note",
+           "msg": "礼包中心没点进去，关掉弹窗再点",
+           "evidence": true
+          },
+          {
+           "op": "clearPopups",
+           "t": "re:礼包页打开了|^慢首页$",
+           "max": 4,
+           "timeout": 15000,
+           "calm": 2000,
+           "fail": "关不掉弹窗，进不了礼包中心"
+          },
+          {
+           "op": "if",
+           "exists": "re:礼包页打开了",
+           "timeout": 1500,
+           "still": 500,
+           "else": [
+            {
+             "op": "tap",
+             "t": "礼包中心",
+             "exact": true,
+             "timeout": 5000,
+             "after": 1000
+            },
+            {
+             "op": "if",
+             "exists": "re:礼包页打开了",
+             "timeout": 20000,
+             "still": 7000,
+             "else": [
+              {
+               "op": "note",
+               "msg": "没进去",
+               "level": "fail"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "if",
+     "exists": "礼包页打开了",
+     "timeout": 1000,
+     "then": [
+      {
+       "op": "note",
+       "msg": "第二次点进去了"
+      }
+     ]
     }
    ]
   },
