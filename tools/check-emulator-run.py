@@ -33,7 +33,10 @@ if runs:
     m = r1.get("mock", {})
     print("   mock:", m.get("status"), m.get("notes"), m.get("error"))
     need(m.get("status") == "OK", "mock platform OK")
-    for want in ("关掉了 1 个弹窗", "截图识别点击成功", "选中了正确的游戏", "图片入口已点", "一键领取成功", "帖子已打开", "领取 3 次", "宝箱60已开"):
+    # Android itself may relaunch the page right after the first boot, which shows its ad once more
+    ads = marks[:marks.index("image")].count("ad-closed") if "image" in marks else 1
+    need(1 <= ads <= 2, f"opening ad popup closed ({ads})")
+    for want in (f"关掉了 {ads} 个弹窗", "截图识别点击成功", "选中了正确的游戏", "图片入口已点", "一键领取成功", "帖子已打开", "领取 3 次", "宝箱60已开"):
         need(want in m.get("notes", []), f"note: {want}")
     need("ad-clicked" not in marks, "the ad's 立即前往 was never tapped")
     need("chip-naruto" in marks and "chip-other" not in marks, "moving game row: 火影忍者 tapped, never 异人之下")
