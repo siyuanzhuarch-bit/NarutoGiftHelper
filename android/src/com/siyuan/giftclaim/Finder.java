@@ -155,17 +155,22 @@ final class Finder {
      * on a page without tab bar at most 0.08.
      */
     static final class Look {
-        final java.util.BitSet body = new java.util.BitSet(), tabs = new java.util.BitSet();
+        private final java.util.BitSet dark = new java.util.BitSet();
+        private int height, cols;
 
-        double body(Look o) { return same(body, o.body); }
+        /** How much of the page itself is the same, 0..1. */
+        double body(Look o) { return same(o, height * 12 / 100, height * 90 / 100); }
 
-        double tabs(Look o) { return same(tabs, o.tabs); }
+        /** The same for the row of tabs whose label is at y; the system's own bar below it is left out. */
+        double tabs(Look o, int y) { return same(o, y - height * 6 / 100, y + height * 15 / 1000); }
 
-        private static double same(java.util.BitSet a, java.util.BitSet b) {
-            java.util.BitSet both = (java.util.BitSet) a.clone(), any = (java.util.BitSet) a.clone();
+        private double same(Look o, int top, int bottom) {
+            int from = Math.max(0, top / 8) * cols, to = Math.max(from, bottom / 8 * cols);
+            java.util.BitSet a = dark.get(from, to), b = o.dark.get(from, to);
+            java.util.BitSet both = (java.util.BitSet) a.clone();
             both.and(b);
-            any.or(b);
-            return any.isEmpty() ? 1 : both.cardinality() / (double) any.cardinality();
+            a.or(b);
+            return a.isEmpty() ? 1 : both.cardinality() / (double) a.cardinality();
         }
     }
 
@@ -175,15 +180,16 @@ final class Finder {
         if (shot == null) return null;
         Rect strip = service.overlay == null ? null : service.overlay.rect();
         Look l = new Look();
-        int w = shot.getWidth(), h = shot.getHeight(), i = 0;
+        int w = shot.getWidth(), i = 0;
+        l.height = shot.getHeight();
+        l.cols = (w + 7) / 8;
         int[] row = new int[w];
-        for (int y = h * 12 / 100; y < h; y += 8) {
+        for (int y = 0; y < l.height; y += 8) {
             shot.getPixels(row, 0, w, 0, y, w, 1);
-            boolean body = y < h * 92 / 100;
             for (int x = 0; x < w; x += 8, i++) {
                 if (strip != null && strip.contains(x, y)) continue;
                 int c = row[x];
-                if (((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10 < 225) (body ? l.body : l.tabs).set(i);
+                if (((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10 < 225) l.dark.set(i);
             }
         }
         shot.recycle();

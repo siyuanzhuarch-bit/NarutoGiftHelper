@@ -699,13 +699,13 @@ final class Engine extends Thread {
             for (int i = 0; i < rows.length(); i++) {
                 if (done.contains(i)) continue;
                 Finder.Spec row = new Finder.Spec(rows.optString(i), false, 0, 1);
-                Finder.Hit[] p = pair(all, row, go);
-                if (p != null) {
+                Finder.Hit[] p = ownButton(all, row, go, over);
+                if (p != null && p[1].label.equals(st.optString("btn"))) {
                     int at = 0;
                     while (at < jobs.size() && jobs.get(at)[1].cy() < p[1].cy()) at++;
                     jobs.add(at, p);        // from the top down: a visited row can only move up in the list
                     which.add(at, i);
-                } else if (pair(all, row, over) != null) {
+                } else if (p != null) {
                     done.add(i);
                 }
             }
@@ -727,6 +727,25 @@ final class Engine extends Thread {
         line("一共点开了 " + opened + " 个");
         if (opened > 0 && st.has("report")) cur.note(st.optString("report").replace("{n}", String.valueOf(opened)));
         return opened > 0;
+    }
+
+    /**
+     * A row with the button on its own line, whichever of the two it is: {row, button} or null. Stricter than
+     * pair(), which would take the 去完成 of the next row when this one already shows 领取.
+     */
+    private Finder.Hit[] ownButton(List<Finder.Hit> all, Finder.Spec row, Finder.Spec go, Finder.Spec over) {
+        List<Finder.Hit> buttons = new ArrayList<>(f.filter(all, go));
+        buttons.addAll(f.filter(all, over));
+        for (Finder.Hit r : f.filter(all, row)) {
+            Finder.Hit best = null;
+            for (Finder.Hit b : buttons) {
+                int dy = Math.abs(b.cy() - r.cy());
+                if (dy <= Math.max(Math.min(r.h(), b.h()) * 0.7, 12) && b.cx() > r.cx()
+                        && (best == null || dy < Math.abs(best.cy() - r.cy()))) best = b;
+            }
+            if (best != null) return new Finder.Hit[]{r, best};
+        }
+        return null;
     }
 
     /** Opens one page and comes back; false when it is not certain that the list is showing again. */
@@ -751,11 +770,12 @@ final class Engine extends Thread {
             return true;
         }
         pause(st.optLong("dwell", 0));
-        boolean onTab = now.tabs(before) >= 0.5;
+        if (tab == null) return false;      // Back on a tab page would close the mini program: read the page first
+        boolean onTab = now.tabs(before, tab.cy()) >= 0.5;
         if (onTab) {                        // a page sliding in covers the tab bar a moment later
             pause(150);
             now = f.look();
-            onTab = now != null && now.tabs(before) >= 0.5;
+            onTab = now != null && now.tabs(before, tab.cy()) >= 0.5;
         }
         leavePage(onTab, tab);
         boolean retried = false;
@@ -767,7 +787,7 @@ final class Engine extends Thread {
             if (now == null) return false;
             if (now.body(before) >= 0.6) return true;
             // still on a tab page after 1.2 s: Back led to another tab, or the tap on the tab was lost
-            if (!retried && tab != null && now.tabs(before) >= 0.5 && end - System.currentTimeMillis() < 2300) {
+            if (!retried && now.tabs(before, tab.cy()) >= 0.5 && end - System.currentTimeMillis() < 2300) {
                 retried = true;
                 tapAt(tab.cx(), tab.cy(), tab.label);
             }
@@ -776,7 +796,7 @@ final class Engine extends Thread {
     }
 
     private void leavePage(boolean onTab, Finder.Hit tab) {
-        if (onTab && tab != null) {
+        if (onTab) {
             tapAt(tab.cx(), tab.cy(), tab.label);
         } else {
             s.pressBack();
