@@ -1330,7 +1330,8 @@
      "leave": 2500,
      "optional": true,
      "fail": "看完任务回不到福利站",
-     "report": "点开就返回了 {n} 个查看任务"
+     "report": "点开就返回了 {n} 个查看任务",
+     "max": 2
     },
     {
      "op": "scrollTo",

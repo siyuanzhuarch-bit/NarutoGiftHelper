@@ -688,6 +688,7 @@ final class Engine extends Thread {
                 (float) region(st, "tabRegion", 0, 0), (float) region(st, "tabRegion", 1, 1));
         Set<Integer> done = new HashSet<>();
         int opened = 0, scrolls = 0, lost = 0;
+        boolean late = false;               // a tap showed nothing in time: its page may still open later
         while (done.size() < rows.length()) {
             check();
             List<Finder.Hit> all = f.all();
@@ -714,15 +715,29 @@ final class Engine extends Thread {
                 scrolls++;
                 continue;
             }
+            Finder.Look list = f.look();
             for (int k = 0; k < jobs.size(); k++) {
                 Finder.Hit[] p = jobs.get(k);
+                Finder.Look here = late ? f.look() : null;
+                if (here != null && list != null && here.body(list) < 0.45) {
+                    line("前一个页面晚了一步才打开，先退回来");
+                    late = false;
+                    if (++lost > 3 || !backTo(st)) throw new Fail(st.optString("fail", "看完任务回不到原来的页面"));
+                    break;
+                }
                 line("「" + p[0].label + "」点开就返回");
                 opened++;
                 done.add(which.get(k));
-                if (visitOne(p[1], tabs.isEmpty() ? null : tabs.get(0), st)) continue;
+                int left = visitOne(p[1], tabs.isEmpty() ? null : tabs.get(0), st);
+                if (left < 0) late = true;
+                if (left != 0) continue;
                 if (++lost > 3 || !backTo(st)) throw new Fail(st.optString("fail", "看完任务回不到原来的页面"));
                 break;                      // the list may have moved: read it again
             }
+        }
+        if (late) {
+            pause(1500);
+            if (!backTo(st)) throw new Fail(st.optString("fail", "看完任务回不到原来的页面"));
         }
         line("一共点开了 " + opened + " 个");
         if (opened > 0 && st.has("report")) cur.note(st.optString("report").replace("{n}", String.valueOf(opened)));
@@ -748,13 +763,13 @@ final class Engine extends Thread {
         return null;
     }
 
-    /** Opens one page and comes back; false when it is not certain that the list is showing again. */
-    private boolean visitOne(Finder.Hit button, Finder.Hit tab, JSONObject st) {
+    /** Opens one page and comes back: 1 the list is showing again, 0 not certain, -1 no page had opened in time. */
+    private int visitOne(Finder.Hit button, Finder.Hit tab, JSONObject st) {
         Finder.Look before = f.look();
         tapHit(button, button.cx(), button.cy());
         if (before == null) {               // no screenshots: go by the text instead
             pause(1500);
-            return false;
+            return 0;
         }
         long end = System.currentTimeMillis() + st.optLong("leave", 2500);
         Finder.Look now = null;
@@ -767,10 +782,10 @@ final class Engine extends Thread {
         }
         if (!away) {
             line("页面没有跳转");
-            return true;
+            return -1;
         }
         pause(st.optLong("dwell", 0));
-        if (tab == null) return false;      // Back on a tab page would close the mini program: read the page first
+        if (tab == null) return 0;      // Back on a tab page would close the mini program: read the page first
         boolean onTab = now.tabs(before, tab.cy()) >= 0.5;
         if (onTab) {                        // a page sliding in covers the tab bar a moment later
             pause(150);
@@ -784,15 +799,15 @@ final class Engine extends Thread {
             check();
             pause(60);
             now = f.look();
-            if (now == null) return false;
-            if (now.body(before) >= 0.6) return true;
+            if (now == null) return 0;
+            if (now.body(before) >= 0.6) return 1;
             // still on a tab page after 1.2 s: Back led to another tab, or the tap on the tab was lost
             if (!retried && now.tabs(before, tab.cy()) >= 0.5 && end - System.currentTimeMillis() < 2300) {
                 retried = true;
                 tapAt(tab.cx(), tab.cy(), tab.label);
             }
         }
-        return false;
+        return 0;
     }
 
     private void leavePage(boolean onTab, Finder.Hit tab) {
@@ -1004,24 +1019,9 @@ final class Engine extends Thread {
         Finder.Spec tab = st.has("tab") ? new Finder.Spec(st.optString("tab"), true,
                 (float) region(st, "tabRegion", 0, 0), (float) region(st, "tabRegion", 1, 1)) : null;
         int max = st.optInt("max", 3);
-        long leave = st.optLong("leave", 0);
-        boolean away = false;
-        if (leave > 0) {
-            // just opened something that only has to be opened: the moment this page is gone, go back
-            // without waiting for the new one to load
-            long end = System.currentTimeMillis() + leave;
-            while (!away && System.currentTimeMillis() < end) {
-                away = waitFirst(target, 0) == null;
-                if (!away) pause(120);
-            }
-            if (!away) {
-                line("页面没有跳转");
-                return true;
-            }
-        }
         for (int i = 0; i < max; i++) {
-            if (!(away && i == 0) && waitFirst(target, 2500) != null) return true;
-            if (tab != null && tapIfPresent(tab, away && i == 0 ? 0 : 500)) {
+            if (waitFirst(target, 2500) != null) return true;
+            if (tab != null && tapIfPresent(tab, 500)) {
                 pause(700);
                 continue;
             }
@@ -1162,7 +1162,7 @@ final class Engine extends Thread {
         s.swipeKeepingPage(b.centerX(), b.centerY(), b.centerX(), s.screen().top + 1, 120);
         long end = System.currentTimeMillis() + 6000;
         while (System.currentTimeMillis() < end && s.banner() != null) pause(250);
-        pause(200);
+        pause(700);          // still fading out it takes the tap (Android 11 emulator 12-25)
         f.forgetPicture();
     }
 

@@ -296,7 +296,8 @@ public class MockActivity extends Activity {
             if (n == 1) return;                      // 点赞: must never be tapped
             state[n] = 1;
             if (n == 5) openTab("首页");
-            else startActivity(new Intent(this, MockActivity.class).putExtra("page", "sub"));
+            else getWindow().getDecorView().postDelayed(() -> startActivity(new Intent(this, MockActivity.class)
+                    .putExtra("page", "sub")), n == 3 ? 3200 : 0);          // one opens after the app gave up on it
         }
     }
 
