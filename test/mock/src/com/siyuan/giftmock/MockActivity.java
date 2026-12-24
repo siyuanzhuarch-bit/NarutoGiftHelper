@@ -312,6 +312,7 @@ public class MockActivity extends Activity {
         l.setBackgroundColor(Color.WHITE);
         setContentView(l);
         l.postDelayed(() -> {
+            if (isFinishing() || isDestroyed()) return;
             mark("sub-loaded");
             l.addView(label("终于加载出来的页面"));
         }, 6000);
