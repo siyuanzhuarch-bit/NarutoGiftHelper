@@ -52,7 +52,7 @@ adb logcat -c
 echo "== run 1: mock + missing"
 adb shell am start -n $pkg/.StartActivity
 sleep 20; adb exec-out screencap -p > "$out/during-run1.png"
-wait_runs 1 400 || echo "run 1 did not finish in time"
+wait_runs 1 480 || echo "run 1 did not finish in time"
 sleep 3; adb exec-out screencap -p > "$out/after-run1.png"
 
 echo "== run 2: stop with the hardware volume-down key"

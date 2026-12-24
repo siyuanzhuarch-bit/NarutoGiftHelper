@@ -1,6 +1,6 @@
 {
  "version": 999,
- "minApp": 10,
+ "minApp": 11,
  "updated": "test",
  "note": "emulator test rules for the mock app",
  "platforms": [
@@ -575,6 +575,192 @@
       {
        "op": "note",
        "msg": "第二次点进去了"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "station",
+   "name": "福利站测试",
+   "maxSeconds": 90,
+   "steps": [
+    {
+     "op": "launch",
+     "app": "礼包测试",
+     "packages": [
+      "com.siyuan.giftmock"
+     ],
+     "wait": 500
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3
+    },
+    {
+     "op": "tap",
+     "t": "看福利站",
+     "exact": true,
+     "after": 1500
+    },
+    {
+     "op": "tapSeq",
+     "ts": [
+      "卷轴",
+      "村口",
+      "福利站"
+     ],
+     "region": [
+      0.9,
+      1
+     ],
+     "timeout": 10000,
+     "patient": true,
+     "gap": 900,
+     "fail": "没找到标签"
+    },
+    {
+     "op": "visit",
+     "rows": [
+      "今日到访村口",
+      "今日查看卷轴",
+      "re:查看.币助手|查看金.助手",
+      "今日查看活动日历",
+      "今日查看壁纸",
+      "re:今日查看忍.站"
+     ],
+     "btn": "去完成",
+     "t": "福利站",
+     "exact": true,
+     "region": [
+      0,
+      0.15
+     ],
+     "tab": "福利站",
+     "tabRegion": [
+      0.85,
+      1
+     ],
+     "leave": 2500,
+     "optional": true,
+     "fail": "看完任务回不到福利站",
+     "report": "看了 {n} 个"
+    },
+    {
+     "op": "tapAll",
+     "t": "领取",
+     "exact": true,
+     "max": 30,
+     "batch": true,
+     "after": 300,
+     "report": "领取点了 {n} 下"
+    },
+    {
+     "op": "backTo",
+     "t": "福利站",
+     "exact": true,
+     "region": [
+      0,
+      0.15
+     ],
+     "tab": "福利站",
+     "tabRegion": [
+      0.85,
+      1
+     ],
+     "fail": "不在福利站"
+    }
+   ]
+  },
+  {
+   "id": "role",
+   "name": "确认角色测试",
+   "maxSeconds": 90,
+   "steps": [
+    {
+     "op": "launch",
+     "app": "礼包测试",
+     "packages": [
+      "com.siyuan.giftmock"
+     ],
+     "wait": 500
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3
+    },
+    {
+     "op": "tap",
+     "t": "看掌聚",
+     "exact": true,
+     "after": 1500
+    },
+    {
+     "op": "tap",
+     "t": "一键领取",
+     "exact": true,
+     "after": 1000
+    },
+    {
+     "op": "if",
+     "exists": "确认角色",
+     "timeout": 20000,
+     "patient": true,
+     "then": [
+      {
+       "op": "tap",
+       "t": "领取",
+       "exact": true,
+       "region": [
+        0.55,
+        1
+       ],
+       "timeout": 6000,
+       "after": 1000,
+       "again": 7,
+       "optional": true
+      },
+      {
+       "op": "if",
+       "exists": "确认角色",
+       "timeout": 0,
+       "then": [
+        {
+         "op": "note",
+         "msg": "「确认角色」里的领取点了几次都没反应，没领到",
+         "level": "warn",
+         "evidence": true
+        },
+        {
+         "op": "back"
+        }
+       ],
+       "else": [
+        {
+         "op": "note",
+         "msg": "一键领取成功",
+         "evidence": true
+        },
+        {
+         "op": "tap",
+         "t": "re:^(我知道了|知道了|确定|好的)$",
+         "timeout": 1500,
+         "still": 1000,
+         "after": 700,
+         "optional": true
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "op": "note",
+       "msg": "没弹出来",
+       "level": "fail"
       }
      ]
     }

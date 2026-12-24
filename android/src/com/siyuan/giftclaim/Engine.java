@@ -22,7 +22,7 @@ import java.util.function.Function;
 final class Engine extends Thread {
     static final Set<String> OPS = new HashSet<>(Arrays.asList(
             "launch", "desktop", "home", "back", "wait", "tap", "tapRow", "tapNear", "tapAll",
-            "if", "scrollTo", "swipe", "backTo", "note", "stop", "clearPopups"));
+            "if", "scrollTo", "swipe", "backTo", "note", "stop", "clearPopups", "tapSeq", "visit"));
 
     /**
      * Never tapped, whatever a rule says: consent, money, downloads (QQ浏览器 12-22: a shifted tap
@@ -248,6 +248,14 @@ final class Engine extends Thread {
             case "backTo":
                 what = "回到「" + spec(st, "t").show() + "」";
                 ok = backTo(st);
+                break;
+            case "tapSeq":
+                what = "「" + st.optJSONArray("ts") + "」";
+                ok = tapSeq(st);
+                break;
+            case "visit":
+                what = "要去看的任务";
+                ok = visit(st);
                 break;
             case "clearPopups":
                 what = "关掉弹窗后的「" + spec(st, "t").show() + "」";
@@ -620,13 +628,160 @@ final class Engine extends Thread {
         Finder.Hit h = waitFirst(tsp, st.optLong("timeout", 5000), true, st);
         if (h == null) return false;
         final Finder.Hit first = h;
-        h = settle(all -> nearest(f.filter(all, tsp), first), h);
+        int again = st.optInt("again", 0);     // tap at once, and once more if the button is still there afterwards
+        if (again == 0) h = settle(all -> nearest(f.filter(all, tsp), first), h);
         if ("ocr".equals(h.pkg)) line("（截图识别到「" + h.label + "」）");
         int x = h.cx() + (int) Math.round(st.optDouble("dx", 0) * h.h());
         int y = h.cy() + (int) Math.round(st.optDouble("dy", 0) * h.h());
         tapHit(h, x, y);
         pause(st.optLong("after", 1500));
+        for (int k = 0; k < again; k++) {
+            check();
+            List<Finder.Hit> all = f.all();
+            all.addAll(f.ocrHits(300));
+            see(all);
+            Finder.Hit left = nearest(f.filter(all, tsp), h);
+            if (left == null) break;
+            line("「" + left.label + "」还在，再点一次");
+            tapHit(left, left.cx(), left.cy());
+            pause(st.optLong("after", 1500));
+        }
         return true;
+    }
+
+    /**
+     * Taps several labels one after the other from a single reading of the screen (the tabs at the bottom of a
+     * mini program stay where they are), without waiting for the pages in between.
+     */
+    private boolean tapSeq(JSONObject st) {
+        JSONArray ts = st.optJSONArray("ts");
+        if (ts == null || ts.length() == 0) throw new Fail("规则缺少 ts");
+        List<Finder.Hit> hits = seek(all -> {
+            List<Finder.Hit> out = new ArrayList<>();
+            for (int i = 0; i < ts.length(); i++) {
+                List<Finder.Hit> x = f.filter(all, new Finder.Spec(ts.optString(i), true,
+                        (float) region(st, "region", 0, 0), (float) region(st, "region", 1, 1)));
+                if (x.isEmpty()) return null;
+                out.add(x.get(0));
+            }
+            return out;
+        }, st.optLong("timeout", 5000), true, st);
+        if (hits == null) return false;
+        for (Finder.Hit h : hits) {
+            check();
+            tapHit(h, h.cx(), h.cy());
+            pause(st.optLong("gap", 800));
+        }
+        return true;
+    }
+
+    /**
+     * Opens every listed task that still has its 去完成 button and leaves again at once: the visit counts
+     * without the page having loaded (told by the user and seen on 12-25). The list is read once; between two
+     * visits only the picture is compared. True when anything was opened.
+     */
+    private boolean visit(JSONObject st) {
+        JSONArray rows = st.optJSONArray("rows");
+        if (rows == null || rows.length() == 0) throw new Fail("规则缺少 rows");
+        Finder.Spec go = new Finder.Spec(st.optString("btn"), true, 0, 1), over = new Finder.Spec("re:领取$", false, 0, 1);
+        Finder.Spec tab = new Finder.Spec(st.optString("tab"), true,
+                (float) region(st, "tabRegion", 0, 0), (float) region(st, "tabRegion", 1, 1));
+        Set<Integer> done = new HashSet<>();
+        int opened = 0, scrolls = 0, lost = 0;
+        while (done.size() < rows.length()) {
+            check();
+            List<Finder.Hit> all = f.all();
+            all.addAll(f.ocrHits(300));
+            see(all);
+            List<Finder.Hit> tabs = f.filter(all, tab);
+            List<Integer> which = new ArrayList<>();
+            List<Finder.Hit[]> jobs = new ArrayList<>();
+            for (int i = 0; i < rows.length(); i++) {
+                if (done.contains(i)) continue;
+                Finder.Spec row = new Finder.Spec(rows.optString(i), false, 0, 1);
+                Finder.Hit[] p = pair(all, row, go);
+                if (p != null) {
+                    int at = 0;
+                    while (at < jobs.size() && jobs.get(at)[1].cy() < p[1].cy()) at++;
+                    jobs.add(at, p);        // from the top down: a visited row can only move up in the list
+                    which.add(at, i);
+                } else if (pair(all, row, over) != null) {
+                    done.add(i);
+                }
+            }
+            if (jobs.isEmpty()) {
+                if (done.size() >= rows.length() || scrolls >= st.optInt("max", 3) || !swipe("up")) break;
+                scrolls++;
+                continue;
+            }
+            for (int k = 0; k < jobs.size(); k++) {
+                Finder.Hit[] p = jobs.get(k);
+                line("「" + p[0].label + "」点开就返回");
+                opened++;
+                done.add(which.get(k));
+                if (visitOne(p[1], tabs.isEmpty() ? null : tabs.get(0), st)) continue;
+                if (++lost > 3 || !backTo(st)) throw new Fail(st.optString("fail", "看完任务回不到原来的页面"));
+                break;                      // the list may have moved: read it again
+            }
+        }
+        line("一共点开了 " + opened + " 个");
+        if (opened > 0 && st.has("report")) cur.note(st.optString("report").replace("{n}", String.valueOf(opened)));
+        return opened > 0;
+    }
+
+    /** Opens one page and comes back; false when it is not certain that the list is showing again. */
+    private boolean visitOne(Finder.Hit button, Finder.Hit tab, JSONObject st) {
+        Finder.Look before = f.look();
+        tapHit(button, button.cx(), button.cy());
+        if (before == null) {               // no screenshots: go by the text instead
+            pause(1500);
+            return false;
+        }
+        long end = System.currentTimeMillis() + st.optLong("leave", 2500);
+        Finder.Look now = null;
+        boolean away = false;
+        while (!away && System.currentTimeMillis() < end) {
+            check();
+            pause(60);
+            now = f.look();
+            away = now != null && now.body(before) < 0.45;
+        }
+        if (!away) {
+            line("页面没有跳转");
+            return true;
+        }
+        pause(st.optLong("dwell", 0));
+        boolean onTab = now.tabs(before) >= 0.5;
+        if (onTab) {                        // a page sliding in covers the tab bar a moment later
+            pause(150);
+            now = f.look();
+            onTab = now != null && now.tabs(before) >= 0.5;
+        }
+        leavePage(onTab, tab);
+        boolean retried = false;
+        end = System.currentTimeMillis() + 3500;
+        while (System.currentTimeMillis() < end) {
+            check();
+            pause(60);
+            now = f.look();
+            if (now == null) return false;
+            if (now.body(before) >= 0.6) return true;
+            // still on a tab page after 1.2 s: Back led to another tab, or the tap on the tab was lost
+            if (!retried && tab != null && now.tabs(before) >= 0.5 && end - System.currentTimeMillis() < 2300) {
+                retried = true;
+                tapAt(tab.cx(), tab.cy(), tab.label);
+            }
+        }
+        return false;
+    }
+
+    private void leavePage(boolean onTab, Finder.Hit tab) {
+        if (onTab && tab != null) {
+            tapAt(tab.cx(), tab.cy(), tab.label);
+        } else {
+            s.pressBack();
+            line("返回");
+        }
     }
 
     private boolean tapRow(JSONObject st) {
@@ -745,18 +900,30 @@ final class Engine extends Thread {
 
     /**
      * Taps every match on the screen in one go, from the bottom up: a claimed row leaves the list and only the
-     * rows below it move, so the ones still to tap stay where they were read. Up to three rounds, because a tap can be
-     * lost while the claim before it is being sent.
+     * rows below it move, so the ones still to tap stay where they were read. Several rounds, because more rows move up
+     * into view and a tap can be lost while the claim before it is being sent.
      */
     private int tapBatch(Finder.Spec sp, int max, long after) {
         int count = 0;
-        for (int round = 0; round < 3 && count < max; round++) {
+        String lastRows = "";
+        for (int round = 0; round < 6 && count < max; round++) {
             check();
             List<Finder.Hit> hits = new ArrayList<>(f.findAny(sp));
+            // a list read before it was refreshed would send the taps to rows that are no longer there
+            // (去完成 has the same place), so the rows must differ from the last round or have had 3 s
+            long until = System.currentTimeMillis() + 3000;
+            while (!hits.isEmpty() && rowTexts(hits).equals(lastRows) && System.currentTimeMillis() < until) {
+                pause(300);
+                check();
+                f.forgetPicture();
+                hits = new ArrayList<>(f.findAny(sp));
+            }
             if (hits.isEmpty()) break;
+            lastRows = rowTexts(hits);
             hits.sort((a, b) -> b.cy() - a.cy());
             final Finder.Hit low = hits.get(0);
-            Finder.Hit still = settle(all -> nearest(f.filter(all, sp), low), low);
+            boolean gliding = s.actionWasSwipe && System.currentTimeMillis() - s.actionAt < 2500;
+            Finder.Hit still = gliding ? settle(all -> nearest(f.filter(all, sp), low), low) : low;
             if (Math.abs(still.cy() - low.cy()) > 12) {
                 hits = new ArrayList<>(f.findAny(sp));       // it was still gliding: read the places again
                 hits.sort((a, b) -> b.cy() - a.cy());
@@ -766,11 +933,17 @@ final class Engine extends Thread {
                 if (count >= max) break;
                 tapHit(h, h.cx(), h.cy());
                 count++;
-                pause(700);
+                pause(300);
             }
             pause(after);
         }
         return count;
+    }
+
+    private String rowTexts(List<Finder.Hit> buttons) {
+        StringBuilder sb = new StringBuilder();
+        for (Finder.Hit h : buttons) sb.append(rowText(h)).append('@').append(h.cy() / 40).append(';');
+        return sb.toString();
     }
 
     private Finder.Hit fresh(Finder.Spec sp, Set<String> tapped) {

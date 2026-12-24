@@ -148,6 +148,48 @@ final class Finder {
         return n > 0 && bright * 100 < n * 2;
     }
 
+    /**
+     * Where the screen has something darker than its background, on a coarse grid: enough to tell whether a page
+     * was left or came back without reading any text (a reading takes about a second, this 0.1 s).
+     * Measured on 福利站 (12-25): same page 0.92, another page at most 0.37; the tab bar on another tab 0.75,
+     * on a page without tab bar at most 0.08.
+     */
+    static final class Look {
+        final java.util.BitSet body = new java.util.BitSet(), tabs = new java.util.BitSet();
+
+        double body(Look o) { return same(body, o.body); }
+
+        double tabs(Look o) { return same(tabs, o.tabs); }
+
+        private static double same(java.util.BitSet a, java.util.BitSet b) {
+            java.util.BitSet both = (java.util.BitSet) a.clone(), any = (java.util.BitSet) a.clone();
+            both.and(b);
+            any.or(b);
+            return any.isEmpty() ? 1 : both.cardinality() / (double) any.cardinality();
+        }
+    }
+
+    /** A look at the screen now, or null when no screenshot can be taken. */
+    Look look() {
+        Bitmap shot = service.screenshot();
+        if (shot == null) return null;
+        Rect strip = service.overlay == null ? null : service.overlay.rect();
+        Look l = new Look();
+        int w = shot.getWidth(), h = shot.getHeight(), i = 0;
+        int[] row = new int[w];
+        for (int y = h * 12 / 100; y < h; y += 8) {
+            shot.getPixels(row, 0, w, 0, y, w, 1);
+            boolean body = y < h * 92 / 100;
+            for (int x = 0; x < w; x += 8, i++) {
+                if (strip != null && strip.contains(x, y)) continue;
+                int c = row[x];
+                if (((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10 < 225) (body ? l.body : l.tabs).set(i);
+            }
+        }
+        shot.recycle();
+        return l;
+    }
+
     /** maxAge: how old (ms) an earlier reading may be, if nothing was tapped since. */
     List<Hit> ocrHits(long maxAge) {
         int v = service.actions;

@@ -80,6 +80,18 @@ if runs:
     need("第二次点进去了" in lt.get("notes", []) and marks.count("late-popup-closed") == 1, "a popup swallowed the first tap: closed, entry tapped again")
     need("late-back" not in marks, "数据加载中 was waited for, no Back")
     need(marks.count("late-grey-back") == 1 and "late-ad-closed" not in marks, "grey layer closed with Back before its popup had loaded")
+    st = r1.get("station", {})
+    print("   station:", st.get("status"), st.get("notes"), st.get("error"))
+    need(st.get("status") == "OK" and "看了 4 个" in st.get("notes", []), "福利站: tabs in a row, four tasks opened and left")
+    i = marks.index("tab-scroll") if "tab-scroll" in marks else 0
+    need(marks[i:i + 3] == ["tab-scroll", "tab-village", "tab-station"], "tabs tapped in the order 卷轴 村口 福利站")
+    need(all(marks.count(f"st-open{n}") == 1 for n in (2, 3, 4, 5)), "each task opened exactly once")
+    need(all(f"st-claim{n}" in marks for n in (0, 2, 3, 4, 5)), "every 领取 claimed although the list is refreshed late")
+    need(not {"st-open1", "station-exit", "sub-loaded"} & set(marks), "点赞 never tapped, mini program never closed, no page waited for")
+    ro = r1.get("role", {})
+    print("   role:", ro.get("status"), ro.get("notes"), ro.get("error"))
+    need("一键领取成功" in ro.get("notes", []) and marks.count("role-claimed") == 1 and marks.count("role-oneclick") == 1,
+         "确认角色 waited for behind a spinner, 领取 tapped until it worked")
     miss = r1.get("missing", {})
     print("   missing:", miss.get("status"), miss.get("error"))
     need(miss.get("status") == "FAIL" and "这个应用不存在" in miss.get("error", ""), "missing app → FAIL with a clear reason")

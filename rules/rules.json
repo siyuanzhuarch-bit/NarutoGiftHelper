@@ -1,8 +1,8 @@
 {
- "version": 8,
- "minApp": 10,
- "updated": "2026-12-24",
- "note": "掌聚入口改名「礼包中心」；没点进去会关弹窗再点；福利站补上 查看金币助手/忍者站 凑满100活跃",
+ "version": 9,
+ "minApp": 11,
+ "updated": "2026-12-25",
+ "note": "掌聚等「确认角色」弹出再点领取；福利站改成 卷轴→村口→福利站，四个查看任务点开就返回",
  "platforms": [
   {
    "id": "xinyue",
@@ -579,7 +579,7 @@
     },
     {
      "op": "if",
-     "exists": "re:火影忍者手游|^绑定角色",
+     "exists": "re:火影忍者手游|^绑定角色|我的反馈",
      "region": [
       0,
       0.35
@@ -608,7 +608,7 @@
       },
       {
        "op": "clearPopups",
-       "t": "re:火影忍者手游|^绑定角色|^尊享商城$",
+       "t": "re:火影忍者手游|^绑定角色|我的反馈|^尊享商城$",
        "max": 4,
        "timeout": 15000,
        "calm": 800,
@@ -616,12 +616,12 @@
       },
       {
        "op": "if",
-       "exists": "re:火影忍者手游|^绑定角色",
+       "exists": "re:火影忍者手游|^绑定角色|我的反馈",
        "region": [
         0,
         0.35
        ],
-       "timeout": 1500,
+       "timeout": 3000,
        "still": 500,
        "else": [
         {
@@ -655,7 +655,7 @@
         },
         {
          "op": "if",
-         "exists": "re:火影忍者手游|^绑定角色",
+         "exists": "re:火影忍者手游|^绑定角色|我的反馈",
          "region": [
           0,
           0.35
@@ -684,7 +684,7 @@
           },
           {
            "op": "clearPopups",
-           "t": "re:火影忍者手游|^绑定角色|^尊享商城$",
+           "t": "re:火影忍者手游|^绑定角色|我的反馈|^尊享商城$",
            "max": 4,
            "timeout": 15000,
            "calm": 800,
@@ -692,12 +692,12 @@
           },
           {
            "op": "if",
-           "exists": "re:火影忍者手游|^绑定角色",
+           "exists": "re:火影忍者手游|^绑定角色|我的反馈",
            "region": [
             0,
             0.35
            ],
-           "timeout": 1500,
+           "timeout": 3000,
            "still": 500,
            "else": [
             {
@@ -731,7 +731,7 @@
             },
             {
              "op": "if",
-             "exists": "re:火影忍者手游|^绑定角色",
+             "exists": "re:火影忍者手游|^绑定角色|我的反馈",
              "region": [
               0,
               0.35
@@ -754,6 +754,26 @@
          ]
         }
        ]
+      }
+     ]
+    },
+    {
+     "op": "if",
+     "exists": "re:火影忍者手游|^绑定角色",
+     "region": [
+      0,
+      0.35
+     ],
+     "timeout": 25000,
+     "patient": true,
+     "else": [
+      {
+       "op": "note",
+       "msg": "礼包中心一直没加载出来",
+       "level": "fail"
+      },
+      {
+       "op": "stop"
       }
      ]
     },
@@ -905,12 +925,9 @@
       {
        "op": "if",
        "exists": "确认角色",
-       "timeout": 6000,
+       "timeout": 20000,
+       "patient": true,
        "then": [
-        {
-         "op": "wait",
-         "ms": 2200
-        },
         {
          "op": "tap",
          "t": "领取",
@@ -919,54 +936,123 @@
           0.55,
           1
          ],
-         "timeout": 4000,
-         "after": 1200,
+         "timeout": 6000,
+         "after": 1000,
+         "again": 7,
          "optional": true
         },
         {
          "op": "if",
          "exists": "确认角色",
-         "timeout": 1500,
-         "still": 1000,
+         "timeout": 0,
          "then": [
           {
-           "op": "tap",
-           "t": "当前使用角色",
-           "timeout": 1000,
-           "after": 1500,
-           "optional": true
+           "op": "note",
+           "msg": "「确认角色」里的领取点了几次都没反应，没领到",
+           "level": "warn",
+           "evidence": true
+          },
+          {
+           "op": "back"
+          }
+         ],
+         "else": [
+          {
+           "op": "note",
+           "msg": "一键领取成功",
+           "evidence": true
           },
           {
            "op": "tap",
-           "t": "领取",
-           "exact": true,
-           "region": [
-            0.55,
-            1
-           ],
-           "timeout": 4000,
-           "after": 1200,
+           "t": "re:^(我知道了|知道了|确定|好的)$",
+           "timeout": 1500,
+           "still": 1000,
+           "after": 700,
            "optional": true
+          }
+         ]
+        }
+       ],
+       "else": [
+        {
+         "op": "if",
+         "exists": "键领取",
+         "timeout": 1000,
+         "then": [
+          {
+           "op": "tapRow",
+           "row": "re:免费礼包可",
+           "btn": "re:^.?键领取$",
+           "timeout": 3000,
+           "after": 1000,
+           "else": [
+            {
+             "op": "tapNear",
+             "anchor": "re:免费礼包可",
+             "fx": 0.49,
+             "timeout": 1000,
+             "after": 1000,
+             "optional": true
+            }
+           ]
           },
           {
            "op": "if",
            "exists": "确认角色",
-           "timeout": 1500,
-           "still": 1000,
+           "timeout": 20000,
+           "patient": true,
            "then": [
             {
-             "op": "note",
-             "msg": "「确认角色」弹窗点了两次领取还在，可能没领到",
-             "level": "warn"
+             "op": "tap",
+             "t": "领取",
+             "exact": true,
+             "region": [
+              0.55,
+              1
+             ],
+             "timeout": 6000,
+             "after": 1000,
+             "again": 7,
+             "optional": true
             },
             {
-             "op": "back"
+             "op": "if",
+             "exists": "确认角色",
+             "timeout": 0,
+             "then": [
+              {
+               "op": "note",
+               "msg": "「确认角色」里的领取点了几次都没反应，没领到",
+               "level": "warn",
+               "evidence": true
+              },
+              {
+               "op": "back"
+              }
+             ],
+             "else": [
+              {
+               "op": "note",
+               "msg": "一键领取成功",
+               "evidence": true
+              },
+              {
+               "op": "tap",
+               "t": "re:^(我知道了|知道了|确定|好的)$",
+               "timeout": 1500,
+               "still": 1000,
+               "after": 700,
+               "optional": true
+              }
+             ]
             }
            ],
            "else": [
             {
              "op": "note",
-             "msg": "一键领取已确认"
+             "msg": "点了两次一键领取，都没弹出「确认角色」，没领到",
+             "level": "warn",
+             "evidence": true
             }
            ]
           }
@@ -974,16 +1060,11 @@
          "else": [
           {
            "op": "note",
-           "msg": "一键领取已确认"
+           "msg": "点了一键领取，没弹出「确认角色」，不确定有没有领到",
+           "level": "warn",
+           "evidence": true
           }
          ]
-        }
-       ],
-       "else": [
-        {
-         "op": "note",
-         "msg": "点了一键领取，没弹出确认角色",
-         "evidence": true
         }
        ]
       }
@@ -1001,19 +1082,16 @@
      "t": "立即领取",
      "exact": true,
      "max": 3,
-     "scroll": 3,
+     "scroll": 2,
      "after": 1200,
      "report": "「立即领取」点了 {n} 次",
      "each": [
       {
        "op": "if",
        "exists": "确认角色",
-       "timeout": 4000,
+       "timeout": 12000,
+       "patient": true,
        "then": [
-        {
-         "op": "wait",
-         "ms": 2200
-        },
         {
          "op": "tap",
          "t": "领取",
@@ -1022,62 +1100,39 @@
           0.55,
           1
          ],
-         "timeout": 4000,
-         "after": 1200,
+         "timeout": 6000,
+         "after": 1000,
+         "again": 7,
          "optional": true
         },
         {
          "op": "if",
          "exists": "确认角色",
-         "timeout": 1500,
-         "still": 1000,
+         "timeout": 0,
          "then": [
           {
-           "op": "tap",
-           "t": "当前使用角色",
-           "timeout": 1000,
-           "after": 1500,
-           "optional": true
+           "op": "note",
+           "msg": "「确认角色」里的领取点了几次都没反应，没领到",
+           "level": "warn",
+           "evidence": true
           },
           {
-           "op": "tap",
-           "t": "领取",
-           "exact": true,
-           "region": [
-            0.55,
-            1
-           ],
-           "timeout": 4000,
-           "after": 1200,
-           "optional": true
-          },
-          {
-           "op": "if",
-           "exists": "确认角色",
-           "timeout": 1500,
-           "still": 1000,
-           "then": [
-            {
-             "op": "note",
-             "msg": "「确认角色」弹窗点了两次领取还在，可能没领到",
-             "level": "warn"
-            },
-            {
-             "op": "back"
-            }
-           ],
-           "else": [
-            {
-             "op": "note",
-             "msg": "立即领取已确认"
-            }
-           ]
+           "op": "back"
           }
          ],
          "else": [
           {
            "op": "note",
-           "msg": "立即领取已确认"
+           "msg": "立即领取成功",
+           "evidence": true
+          },
+          {
+           "op": "tap",
+           "t": "re:^(我知道了|知道了|确定|好的)$",
+           "timeout": 1500,
+           "still": 1000,
+           "after": 700,
+           "optional": true
           }
          ]
         }
@@ -1096,7 +1151,7 @@
    "id": "fuli",
    "name": "福利站小程序",
    "enabled": true,
-   "maxSeconds": 420,
+   "maxSeconds": 300,
    "check": {
     "app": "微信",
     "packages": [
@@ -1112,22 +1167,25 @@
      "fail": "桌面上没找到「火影忍者手游情报社」（应在「文件夹」里）"
     },
     {
-     "op": "tap",
-     "t": "福利站",
-     "exact": true,
+     "op": "tapSeq",
+     "ts": [
+      "卷轴",
+      "村口",
+      "福利站"
+     ],
      "region": [
-      0.85,
+      0.9,
       1
      ],
      "timeout": 25000,
      "patient": true,
-     "after": 1500,
-     "fail": "小程序底部没找到「福利站」"
+     "gap": 900,
+     "fail": "小程序底部没找到 卷轴/村口/福利站"
     },
     {
      "op": "if",
      "exists": "re:键签到|立即签到|今日已签",
-     "timeout": 8000,
+     "timeout": 10000,
      "patient": true,
      "else": [
       {
@@ -1148,24 +1206,27 @@
      "op": "if",
      "exists": "立即签到",
      "exact": true,
-     "timeout": 1000,
+     "timeout": 600,
+     "still": 500,
      "then": [
       {
        "op": "tap",
        "t": "立即签到",
        "exact": true,
+       "after": 1000,
+       "again": 2,
        "timeout": 4000,
        "still": 1500,
-       "after": 1500,
        "optional": true
       },
       {
        "op": "tap",
        "t": "我知道了",
        "exact": true,
-       "timeout": 8000,
+       "after": 700,
+       "again": 2,
+       "timeout": 9000,
        "still": 6000,
-       "after": 1000,
        "optional": true,
        "ok": "签到成功"
       }
@@ -1174,29 +1235,32 @@
       {
        "op": "if",
        "exists": "键签到",
-       "timeout": 4000,
+       "timeout": 0,
        "then": [
         {
          "op": "tap",
          "t": "键签到",
-         "after": 1200
+         "after": 800,
+         "again": 1
         },
         {
          "op": "tap",
          "t": "立即签到",
          "exact": true,
+         "after": 1000,
+         "again": 2,
          "timeout": 4000,
          "still": 1500,
-         "after": 1500,
          "optional": true
         },
         {
          "op": "tap",
          "t": "我知道了",
          "exact": true,
-         "timeout": 8000,
+         "after": 700,
+         "again": 2,
+         "timeout": 9000,
          "still": 6000,
-         "after": 1000,
          "optional": true,
          "ok": "签到成功"
         }
@@ -1205,7 +1269,7 @@
         {
          "op": "if",
          "exists": "今日已签",
-         "timeout": 1000,
+         "timeout": 0,
          "then": [
           {
            "op": "note",
@@ -1225,442 +1289,54 @@
      ]
     },
     {
-     "op": "tap",
-     "t": "首页",
-     "exact": true,
-     "region": [
-      0.9,
-      1
-     ],
-     "timeout": 5000,
-     "after": 1200,
+     "op": "scrollTo",
+     "t": "re:展开任务|收起任务",
+     "timeout": 0,
+     "max": 5,
      "optional": true,
-     "evidence": true,
-     "then": [
-      {
-       "op": "tap",
-       "t": "re:金.助手|币助手",
-       "region": [
-        0.1,
-        0.9
-       ],
-       "timeout": 6000,
-       "after": 300,
-       "optional": true,
-       "evidence": true,
-       "then": [
-        {
-         "op": "backTo",
-         "t": "攻略",
-         "exact": true,
-         "region": [
-          0.3,
-          0.75
-         ],
-         "tab": "首页",
-         "tabRegion": [
-          0.9,
-          1
-         ],
-         "max": 4,
-         "optional": true,
-         "leave": 2500
-        }
-       ]
-      },
-      {
-       "op": "tapNear",
-       "anchor": "推荐",
-       "exact": true,
-       "region": [
-        0.1,
-        0.75
-       ],
-       "fy": 0.085,
-       "timeout": 3000,
-       "after": 1800,
-       "optional": true
-      },
-      {
-       "op": "if",
-       "timeout": 1500,
-       "still": 1000,
-       "exists": "村口",
-       "exact": true,
-       "region": [
-        0.9,
-        1
-       ],
-       "then": [
-        {
-         "op": "tapNear",
-         "anchor": "推荐",
-         "exact": true,
-         "region": [
-          0.1,
-          0.75
-         ],
-         "fy": 0.15,
-         "timeout": 3000,
-         "after": 1800,
-         "optional": true
-        },
-        {
-         "op": "if",
-         "timeout": 1500,
-         "still": 1000,
-         "exists": "村口",
-         "exact": true,
-         "region": [
-          0.9,
-          1
-         ],
-         "then": [
-          {
-           "op": "note",
-           "msg": "没能点开帖子",
-           "level": "warn"
-          }
-         ],
-         "else": [
-          {
-           "op": "note",
-           "msg": "帖子看过了"
-          },
-          {
-           "op": "back",
-           "after": 700
-          }
-         ]
-        }
-       ],
-       "else": [
-        {
-         "op": "note",
-         "msg": "帖子看过了"
-        },
-        {
-         "op": "back",
-         "after": 700
-        }
-       ]
-      },
-      {
-       "op": "backTo",
-       "t": "村口",
-       "exact": true,
-       "region": [
-        0.9,
-        1
-       ],
-       "max": 4,
-       "else": [
-        {
-         "op": "note",
-         "msg": "回不到小程序首页，重新打开"
-        },
-        {
-         "op": "desktop",
-         "folder": "文件夹",
-         "icon": "火影忍者手游情报社",
-         "pages": 4,
-         "fail": "桌面上没找到「火影忍者手游情报社」（应在「文件夹」里）"
-        }
-       ]
-      }
-     ]
+     "evidence": true
     },
     {
      "op": "tap",
-     "t": "村口",
+     "t": "展开任务",
      "exact": true,
-     "region": [
-      0.9,
-      1
-     ],
-     "timeout": 5000,
-     "after": 600,
-     "optional": true,
-     "ok": "村口看过了"
-    },
-    {
-     "op": "tap",
-     "t": "卷轴",
-     "exact": true,
-     "region": [
-      0.9,
-      1
-     ],
-     "timeout": 5000,
-     "after": 600,
-     "optional": true,
-     "ok": "卷轴看过了"
-    },
-    {
-     "op": "backTo",
-     "t": "福利站",
-     "exact": true,
-     "region": [
-      0.9,
-      1
-     ],
-     "max": 3,
-     "fail": "看完卷轴回不到福利站"
-    },
-    {
-     "op": "tap",
-     "t": "福利站",
-     "exact": true,
-     "region": [
-      0.9,
-      1
-     ],
-     "timeout": 5000,
-     "after": 1200,
-     "fail": "底部没找到「福利站」"
-    },
-    {
-     "op": "tap",
-     "t": "我知道了",
-     "exact": true,
-     "timeout": 500,
-     "still": 500,
-     "after": 800,
+     "after": 700,
+     "again": 2,
+     "timeout": 0,
      "optional": true
     },
     {
-     "op": "scrollTo",
-     "t": "展开任务",
-     "max": 4,
+     "op": "visit",
+     "rows": [
+      "今日到访村口",
+      "今日查看卷轴",
+      "re:查看.币助手|查看金.助手",
+      "今日查看活动日历",
+      "今日查看壁纸",
+      "re:今日查看忍.站"
+     ],
+     "btn": "去完成",
+     "t": "福利站",
+     "exact": true,
+     "region": [
+      0,
+      0.15
+     ],
+     "tab": "福利站",
+     "tabRegion": [
+      0.85,
+      1
+     ],
+     "leave": 2500,
      "optional": true,
-     "evidence": true,
-     "then": [
-      {
-       "op": "tap",
-       "t": "展开任务",
-       "after": 800
-      },
-      {
-       "op": "if",
-       "exists": "展开任务",
-       "timeout": 0,
-       "then": [
-        {
-         "op": "tap",
-         "t": "展开任务",
-         "timeout": 1000,
-         "after": 1500,
-         "optional": true
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "op": "scrollTo",
-     "t": "今日浏览1个帖子",
-     "max": 4,
-     "timeout": 1500,
-     "optional": true,
-     "evidence": true,
-     "then": [
-      {
-       "op": "tapRow",
-       "row": "今日浏览1个帖子",
-       "btn": "去完成",
-       "timeout": 2500,
-       "after": 2500,
-       "optional": true,
-       "then": [
-        {
-         "op": "tapNear",
-         "anchor": "推荐",
-         "exact": true,
-         "region": [
-          0.3,
-          0.65
-         ],
-         "fy": 0.085,
-         "timeout": 8000,
-         "after": 3500,
-         "optional": true,
-         "evidence": true,
-         "then": [
-          {
-           "op": "back",
-           "after": 1500
-          }
-         ]
-        },
-        {
-         "op": "backTo",
-         "t": "福利站",
-         "exact": true,
-         "region": [
-          0,
-          0.15
-         ],
-         "tab": "福利站",
-         "tabRegion": [
-          0.85,
-          1
-         ],
-         "fail": "看完帖子回不到福利站"
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "op": "scrollTo",
-     "t": "今日查看活动日历",
-     "max": 3,
-     "timeout": 1000,
-     "optional": true,
-     "evidence": false,
-     "then": [
-      {
-       "op": "tapRow",
-       "row": "今日查看活动日历",
-       "btn": "去完成",
-       "timeout": 2500,
-       "after": 300,
-       "optional": true,
-       "then": [
-        {
-         "op": "backTo",
-         "t": "福利站",
-         "exact": true,
-         "region": [
-          0,
-          0.15
-         ],
-         "tab": "福利站",
-         "tabRegion": [
-          0.85,
-          1
-         ],
-         "fail": "看完活动日历回不到福利站",
-         "leave": 2500
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "op": "scrollTo",
-     "t": "今日查看壁纸站",
-     "max": 3,
-     "timeout": 1000,
-     "optional": true,
-     "evidence": false,
-     "then": [
-      {
-       "op": "tapRow",
-       "row": "今日查看壁纸站",
-       "btn": "去完成",
-       "timeout": 2500,
-       "after": 300,
-       "optional": true,
-       "then": [
-        {
-         "op": "backTo",
-         "t": "福利站",
-         "exact": true,
-         "region": [
-          0,
-          0.15
-         ],
-         "tab": "福利站",
-         "tabRegion": [
-          0.85,
-          1
-         ],
-         "fail": "看完壁纸站回不到福利站",
-         "leave": 2500
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "op": "scrollTo",
-     "t": "re:今日查看金.助手|查看.币助手",
-     "max": 3,
-     "timeout": 1000,
-     "optional": true,
-     "evidence": false,
-     "then": [
-      {
-       "op": "tapRow",
-       "row": "re:今日查看金.助手|查看.币助手",
-       "btn": "去完成",
-       "timeout": 2500,
-       "after": 300,
-       "optional": true,
-       "then": [
-        {
-         "op": "backTo",
-         "t": "福利站",
-         "exact": true,
-         "region": [
-          0,
-          0.15
-         ],
-         "tab": "福利站",
-         "tabRegion": [
-          0.85,
-          1
-         ],
-         "fail": "看完金币助手回不到福利站",
-         "leave": 2500
-        }
-       ],
-       "ok": "去看了金币助手"
-      }
-     ]
-    },
-    {
-     "op": "scrollTo",
-     "t": "re:今日查看忍.站",
-     "max": 3,
-     "timeout": 1000,
-     "optional": true,
-     "evidence": false,
-     "then": [
-      {
-       "op": "tapRow",
-       "row": "re:今日查看忍.站",
-       "btn": "去完成",
-       "timeout": 2500,
-       "after": 300,
-       "optional": true,
-       "then": [
-        {
-         "op": "backTo",
-         "t": "福利站",
-         "exact": true,
-         "region": [
-          0,
-          0.15
-         ],
-         "tab": "福利站",
-         "tabRegion": [
-          0.85,
-          1
-         ],
-         "fail": "看完忍者站回不到福利站",
-         "leave": 2500
-        }
-       ],
-       "ok": "去看了忍者站"
-      }
-     ]
+     "fail": "看完任务回不到福利站",
+     "report": "点开就返回了 {n} 个查看任务"
     },
     {
      "op": "scrollTo",
      "t": "活跃任务",
-     "max": 4,
+     "timeout": 0,
+     "max": 6,
      "dir": "down",
      "optional": true
     },
@@ -1669,207 +1345,79 @@
      "t": "领取",
      "exact": true,
      "max": 30,
-     "scroll": 2,
-     "after": 1500,
-     "report": "活跃任务领取点了 {n} 下",
-     "batch": true
+     "batch": true,
+     "after": 300,
+     "report": "活跃任务领取点了 {n} 下"
+    },
+    {
+     "op": "backTo",
+     "fail": "领取后不在福利站",
+     "t": "福利站",
+     "exact": true,
+     "region": [
+      0,
+      0.15
+     ],
+     "tab": "福利站",
+     "tabRegion": [
+      0.85,
+      1
+     ]
+    },
+    {
+     "op": "visit",
+     "rows": [
+      "今日到访村口",
+      "今日查看卷轴",
+      "re:查看.币助手|查看金.助手",
+      "今日查看活动日历",
+      "今日查看壁纸",
+      "re:今日查看忍.站"
+     ],
+     "btn": "去完成",
+     "t": "福利站",
+     "exact": true,
+     "region": [
+      0,
+      0.15
+     ],
+     "tab": "福利站",
+     "tabRegion": [
+      0.85,
+      1
+     ],
+     "leave": 2500,
+     "optional": true,
+     "fail": "看完任务回不到福利站",
+     "max": 0,
+     "dwell": 3000,
+     "report": "有 {n} 个查看任务没算上，慢一点又看了一次",
+     "then": [
+      {
+       "op": "scrollTo",
+       "t": "活跃任务",
+       "timeout": 0,
+       "max": 6,
+       "dir": "down",
+       "optional": true
+      },
+      {
+       "op": "tapAll",
+       "t": "领取",
+       "exact": true,
+       "max": 30,
+       "batch": true,
+       "after": 300,
+       "report": "又领取活跃任务 {n} 下"
+      }
+     ]
     },
     {
      "op": "scrollTo",
      "t": "re:^活跃度",
-     "max": 5,
+     "timeout": 0,
+     "max": 6,
      "dir": "down",
-     "then": [
-      {
-       "op": "tapRow",
-       "row": "re:今日查看|今日到访",
-       "btn": "去完成",
-       "timeout": 600,
-       "after": 5000,
-       "optional": true,
-       "then": [
-        {
-         "op": "note",
-         "msg": "有查看类任务没算上，慢一点再看一次",
-         "evidence": true
-        },
-        {
-         "op": "backTo",
-         "t": "福利站",
-         "exact": true,
-         "region": [
-          0,
-          0.15
-         ],
-         "tab": "福利站",
-         "tabRegion": [
-          0.85,
-          1
-         ],
-         "fail": "看完金币助手回不到福利站"
-        },
-        {
-         "op": "tapRow",
-         "row": "re:今日查看|今日到访",
-         "btn": "去完成",
-         "timeout": 600,
-         "after": 5000,
-         "optional": true,
-         "then": [
-          {
-           "op": "backTo",
-           "t": "福利站",
-           "exact": true,
-           "region": [
-            0,
-            0.15
-           ],
-           "tab": "福利站",
-           "tabRegion": [
-            0.85,
-            1
-           ],
-           "fail": "看完金币助手回不到福利站"
-          }
-         ]
-        },
-        {
-         "op": "tapAll",
-         "t": "领取",
-         "exact": true,
-         "max": 6,
-         "scroll": 1,
-         "batch": true,
-         "after": 1500,
-         "report": "又领取活跃任务 {n} 次"
-        },
-        {
-         "op": "scrollTo",
-         "t": "re:^活跃度",
-         "max": 5,
-         "dir": "down",
-         "optional": true
-        }
-       ]
-      },
-      {
-       "op": "tapNear",
-       "anchor": "60",
-       "exact": true,
-       "sameRowAs": "re:^活跃度",
-       "rowTol": 5,
-       "pick": "rightmost",
-       "dy": -2.2,
-       "timeout": 2000,
-       "after": 800,
-       "optional": true,
-       "then": [
-        {
-         "op": "if",
-         "exists": "温馨提示",
-         "timeout": 3000,
-         "still": 1800,
-         "then": [
-          {
-           "op": "tap",
-           "t": "确认",
-           "exact": true,
-           "timeout": 2000,
-           "after": 1000
-          }
-         ]
-        },
-        {
-         "op": "tap",
-         "t": "我知道了",
-         "exact": true,
-         "timeout": 6000,
-         "still": 1800,
-         "after": 800,
-         "optional": true,
-         "ok": "活跃度60宝箱已开"
-        }
-       ]
-      },
-      {
-       "op": "tapNear",
-       "anchor": "100",
-       "exact": true,
-       "sameRowAs": "re:^活跃度",
-       "rowTol": 5,
-       "pick": "rightmost",
-       "dy": -2.2,
-       "timeout": 2000,
-       "after": 800,
-       "optional": true,
-       "then": [
-        {
-         "op": "if",
-         "exists": "温馨提示",
-         "timeout": 3000,
-         "still": 1800,
-         "then": [
-          {
-           "op": "tap",
-           "t": "确认",
-           "exact": true,
-           "timeout": 2000,
-           "after": 1000
-          }
-         ]
-        },
-        {
-         "op": "tap",
-         "t": "我知道了",
-         "exact": true,
-         "timeout": 6000,
-         "still": 1800,
-         "after": 800,
-         "optional": true,
-         "ok": "活跃度100宝箱已开"
-        }
-       ]
-      },
-      {
-       "op": "tapNear",
-       "anchor": "40",
-       "exact": true,
-       "sameRowAs": "re:^活跃度",
-       "rowTol": 5,
-       "pick": "rightmost",
-       "dy": -2.2,
-       "timeout": 2000,
-       "after": 800,
-       "optional": true,
-       "then": [
-        {
-         "op": "if",
-         "exists": "温馨提示",
-         "timeout": 3000,
-         "still": 1800,
-         "then": [
-          {
-           "op": "tap",
-           "t": "确认",
-           "exact": true,
-           "timeout": 2000,
-           "after": 1000
-          }
-         ]
-        },
-        {
-         "op": "tap",
-         "t": "我知道了",
-         "exact": true,
-         "timeout": 12000,
-         "still": 1800,
-         "after": 800,
-         "optional": true,
-         "ok": "活跃度40宝箱已开"
-        }
-       ]
-      }
-     ],
      "else": [
       {
        "op": "note",
@@ -1879,8 +1427,321 @@
      ]
     },
     {
+     "op": "tapNear",
+     "anchor": "60",
+     "exact": true,
+     "sameRowAs": "re:^活跃度",
+     "rowTol": 5,
+     "pick": "rightmost",
+     "dy": -2.2,
+     "timeout": 2000,
+     "after": 500,
+     "optional": true,
+     "then": [
+      {
+       "op": "if",
+       "exists": "re:温馨提示|^我知道了$",
+       "timeout": 5000,
+       "still": 3000,
+       "then": [
+        {
+         "op": "if",
+         "exists": "温馨提示",
+         "timeout": 0,
+         "then": [
+          {
+           "op": "tap",
+           "t": "确认",
+           "exact": true,
+           "after": 700,
+           "again": 2,
+           "timeout": 2000
+          }
+         ]
+        },
+        {
+         "op": "tap",
+         "t": "我知道了",
+         "exact": true,
+         "after": 700,
+         "again": 2,
+         "timeout": 9000,
+         "patient": true,
+         "optional": true,
+         "ok": "活跃度60宝箱已开"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "tapNear",
+     "anchor": "40",
+     "exact": true,
+     "sameRowAs": "re:^活跃度",
+     "rowTol": 5,
+     "pick": "rightmost",
+     "dy": -2.2,
+     "timeout": 2000,
+     "after": 500,
+     "optional": true,
+     "then": [
+      {
+       "op": "if",
+       "exists": "re:温馨提示|^我知道了$",
+       "timeout": 5000,
+       "still": 3000,
+       "then": [
+        {
+         "op": "if",
+         "exists": "温馨提示",
+         "timeout": 0,
+         "then": [
+          {
+           "op": "tap",
+           "t": "确认",
+           "exact": true,
+           "after": 700,
+           "again": 2,
+           "timeout": 2000
+          }
+         ]
+        },
+        {
+         "op": "tap",
+         "t": "我知道了",
+         "exact": true,
+         "after": 700,
+         "again": 2,
+         "timeout": 15000,
+         "patient": true,
+         "optional": true,
+         "ok": "活跃度40宝箱已开"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "tapNear",
+     "anchor": "100",
+     "exact": true,
+     "sameRowAs": "re:^活跃度",
+     "rowTol": 5,
+     "pick": "rightmost",
+     "dy": -2.2,
+     "timeout": 2000,
+     "after": 500,
+     "optional": true,
+     "then": [
+      {
+       "op": "if",
+       "exists": "re:温馨提示|^我知道了$",
+       "timeout": 5000,
+       "still": 3000,
+       "then": [
+        {
+         "op": "if",
+         "exists": "温馨提示",
+         "timeout": 0,
+         "then": [
+          {
+           "op": "tap",
+           "t": "确认",
+           "exact": true,
+           "after": 700,
+           "again": 2,
+           "timeout": 2000
+          }
+         ]
+        },
+        {
+         "op": "tap",
+         "t": "我知道了",
+         "exact": true,
+         "after": 700,
+         "again": 2,
+         "timeout": 9000,
+         "patient": true,
+         "optional": true,
+         "ok": "活跃度100宝箱已开"
+        }
+       ],
+       "else": [
+        {
+         "op": "scrollTo",
+         "t": "今日浏览1个帖子",
+         "max": 2,
+         "timeout": 0,
+         "optional": true,
+         "then": [
+          {
+           "op": "tapRow",
+           "row": "今日浏览1个帖子",
+           "btn": "去完成",
+           "timeout": 0,
+           "after": 2500,
+           "optional": true,
+           "then": [
+            {
+             "op": "note",
+             "msg": "活跃度可能差一点，补看一个帖子"
+            },
+            {
+             "op": "tapNear",
+             "anchor": "推荐",
+             "exact": true,
+             "region": [
+              0.1,
+              0.75
+             ],
+             "fy": 0.085,
+             "timeout": 8000,
+             "after": 2000,
+             "optional": true
+            },
+            {
+             "op": "if",
+             "exists": "村口",
+             "exact": true,
+             "region": [
+              0.9,
+              1
+             ],
+             "timeout": 1500,
+             "still": 1000,
+             "then": [
+              {
+               "op": "tapNear",
+               "anchor": "推荐",
+               "exact": true,
+               "region": [
+                0.1,
+                0.75
+               ],
+               "fy": 0.15,
+               "timeout": 2000,
+               "after": 2000,
+               "optional": true
+              }
+             ]
+            },
+            {
+             "op": "if",
+             "exists": "村口",
+             "exact": true,
+             "region": [
+              0.9,
+              1
+             ],
+             "timeout": 500,
+             "still": 500,
+             "else": [
+              {
+               "op": "back",
+               "after": 800
+              }
+             ]
+            },
+            {
+             "op": "backTo",
+             "fail": "看完帖子回不到福利站",
+             "t": "福利站",
+             "exact": true,
+             "region": [
+              0,
+              0.15
+             ],
+             "tab": "福利站",
+             "tabRegion": [
+              0.85,
+              1
+             ]
+            },
+            {
+             "op": "scrollTo",
+             "t": "活跃任务",
+             "timeout": 0,
+             "max": 6,
+             "dir": "down",
+             "optional": true
+            },
+            {
+             "op": "tapAll",
+             "t": "领取",
+             "exact": true,
+             "max": 30,
+             "batch": true,
+             "after": 300,
+             "report": "又领取活跃任务 {n} 下"
+            },
+            {
+             "op": "scrollTo",
+             "t": "re:^活跃度",
+             "timeout": 0,
+             "max": 6,
+             "dir": "down",
+             "optional": true
+            },
+            {
+             "op": "tapNear",
+             "anchor": "100",
+             "exact": true,
+             "sameRowAs": "re:^活跃度",
+             "rowTol": 5,
+             "pick": "rightmost",
+             "dy": -2.2,
+             "timeout": 2000,
+             "after": 500,
+             "optional": true,
+             "then": [
+              {
+               "op": "if",
+               "exists": "re:温馨提示|^我知道了$",
+               "timeout": 5000,
+               "still": 3000,
+               "then": [
+                {
+                 "op": "if",
+                 "exists": "温馨提示",
+                 "timeout": 0,
+                 "then": [
+                  {
+                   "op": "tap",
+                   "t": "确认",
+                   "exact": true,
+                   "after": 700,
+                   "again": 2,
+                   "timeout": 2000
+                  }
+                 ]
+                },
+                {
+                 "op": "tap",
+                 "t": "我知道了",
+                 "exact": true,
+                 "after": 700,
+                 "again": 2,
+                 "timeout": 9000,
+                 "patient": true,
+                 "optional": true,
+                 "ok": "活跃度100宝箱已开"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
      "op": "note",
-     "msg": "任务和宝箱都检查过了",
+     "msg": "福利站完成",
      "evidence": true
     }
    ]
