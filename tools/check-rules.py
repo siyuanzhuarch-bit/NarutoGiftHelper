@@ -13,14 +13,15 @@ OPS = {
     "launch": ["app"], "desktop": ["icon"], "home": [], "back": [], "wait": ["ms"],
     "tap": ["t"], "tapRow": ["row", "btn"], "tapNear": ["anchor"], "tapAll": ["t"],
     "if": ["exists"], "scrollTo": ["t"], "swipe": [], "backTo": ["t"], "note": ["msg"], "stop": [],
-    "clearPopups": ["t"], "tapSeq": ["ts"], "visit": ["rows", "btn", "t", "tab", "tabRegion"],
+    "clearPopups": ["t"], "tapSeq": ["ts"], "tasks": ["rows", "btn", "t", "tab", "tabRegion", "score", "goal"],
 }
 KNOWN = {"op", "t", "exact", "region", "timeout", "after", "optional", "fail", "ok", "then", "else", "each",
          "app", "packages", "wait", "fresh", "homeFirst", "icon", "folder", "pages", "ms", "row", "btn", "btnExact",
          "anchor", "sameRowAs", "refExact", "rowTol", "pick", "dx", "dy", "max", "scroll", "guard", "report",
-         "dir", "times", "exists", "not", "tab", "tabRegion", "msg", "level", "evidence", "closers", "adCues", "nexts", "leave", "batch", "ts", "gap", "again", "rows", "dwell",
+         "dir", "times", "exists", "not", "tab", "tabRegion", "msg", "level", "evidence", "closers", "adCues", "nexts", "leave", "ts", "gap", "again", "rows",
+         "score", "goal", "expand", "alt", "extra", "reopen",
          "ring", "patient", "still", "calm", "fx", "fy"}
-TEXT_KEYS = ("t", "row", "anchor", "exists", "sameRowAs", "tab", "btn")
+TEXT_KEYS = ("t", "row", "anchor", "exists", "sameRowAs", "tab", "btn", "score")
 errors = []
 
 
@@ -65,9 +66,13 @@ def check_steps(steps, where):
             err(w, "dir 只能是 up / down / left / right")
         if st.get("pick", "first") not in ("first", "rightmost"):
             err(w, "pick 只能是 first / rightmost")
-        for k in ("then", "else", "each"):
+        for k in ("then", "else", "each", "extra", "reopen"):
             if k in st:
                 check_steps(st[k], f"{w}.{k}")
+        for k, v in st.get("alt", {}).items():
+            if not k.isdigit() or int(k) >= len(st.get("rows", [])):
+                err(w, f"alt 的 {k} 不是 rows 里的序号")
+            check_steps(v, f"{w}.alt.{k}")
 
 
 def main():

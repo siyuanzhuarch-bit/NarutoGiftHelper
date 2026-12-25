@@ -81,12 +81,11 @@ if runs:
     need(marks.count("late-grey-back") == 1 and "late-ad-closed" not in marks, "grey layer closed with Back before its popup had loaded")
     st = r1.get("station", {})
     print("   station:", st.get("status"), st.get("notes"), st.get("error"))
-    need(st.get("status") == "OK", "福利站: tabs in a row, four tasks opened and left")
-    i = marks.index("tab-scroll") if "tab-scroll" in marks else 0
-    need(marks[i:i + 3] == ["tab-scroll", "tab-village", "tab-station"], "tabs tapped in the order 卷轴 村口 福利站")
-    need(all(1 <= marks.count(f"st-open{n}") <= 2 for n in (2, 3, 4, 5)), "each task opened, one of them only after 3.2 s")
-    need(all(f"st-claim{n}" in marks for n in (0, 2, 3, 4, 5)), "every 领取 claimed although the list is refreshed late")
-    need(not {"st-open1", "station-exit"} & set(marks) and marks.count("sub-loaded") <= 1, "点赞 never tapped, mini program never closed, pages not waited for")
+    notes = st.get("notes", [])
+    need(st.get("status") == "OK" and any(n.startswith("活跃度 1") for n in notes), "福利站: the real steps reached 活跃度 100")
+    need(all(any(m.startswith(f"st-chest{c}-") for m in marks) for c in (40, 60, 100)), "all three chests opened")
+    need(not [m for m in marks if m.startswith("st-wrong") or m in ("station-exit", "st-collapse")],
+         "no wrong 去完成 tapped although the list moved, mini program never closed")
     ro = r1.get("role", {})
     print("   role:", ro.get("status"), ro.get("notes"), ro.get("error"))
     need("一键领取成功" in ro.get("notes", []) and marks.count("role-claimed") == 1 and marks.count("role-oneclick") == 1,

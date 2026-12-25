@@ -49,8 +49,10 @@ jobs:
       - name: Build test APKs (debuggable, test rules, throwaway key)
         run: |
           mkdir -p .build-tools
+          python3 tools/make-test-rules.py .build-tools/test-rules.json
+          python3 tools/check-rules.py .build-tools/test-rules.json
           bash test/mock/build.sh "$PWD/deliverables-test"
-          GIFT_ABIS="x86_64" GIFT_OUT="$PWD/deliverables-test" GIFT_RULES="$PWD/test/mock-rules.json" GIFT_DEBUGGABLE=1 \
+          GIFT_ABIS="x86_64" GIFT_OUT="$PWD/deliverables-test" GIFT_RULES="$PWD/.build-tools/test-rules.json" GIFT_DEBUGGABLE=1 \
             GIFT_KEYSTORE="$PWD/.build-tools/test.jks" bash android/build-apk.sh
 
       - name: Enable KVM

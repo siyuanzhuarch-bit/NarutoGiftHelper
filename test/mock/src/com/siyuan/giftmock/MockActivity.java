@@ -30,7 +30,6 @@ public class MockActivity extends Activity {
         else if ("guide".equals(page)) guide();
         else if ("late".equals(page)) late();
         else if ("station".equals(page)) station();
-        else if ("sub".equals(page)) sub();
         else if ("role".equals(page)) role();
         else if ("tasks".equals(page)) tasks();
         else if ("detail".equals(page)) detail();
@@ -146,7 +145,10 @@ public class MockActivity extends Activity {
             ((ViewGroup) greyLayer.getParent()).removeView(greyLayer);
         } else if ("ads".equals(page) || "guide".equals(page) || "late".equals(page)) mark(page + "-back");   // Back does nothing here
         else {
-            if ("station".equals(page)) mark("station-exit");      // the mini program would be closed
+            if (station != null) {
+                if (station.back()) return;
+                mark("station-exit");       // the mini program would be closed
+            }
             super.onBackPressed();
         }
     }
@@ -223,101 +225,9 @@ public class MockActivity extends Activity {
         }, 12000);
     }
 
-    /** Text that only a picture shows, as in a mini program. */
-    private View plain(String text, int bg, int fg, int sp, Runnable onClick) {
-        TextView v = new TextView(this);
-        v.setText(text);
-        v.setTextSize(sp);
-        v.setTextColor(fg);
-        v.setBackgroundColor(bg);
-        v.setGravity(android.view.Gravity.CENTER);
-        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        if (onClick != null) v.setOnClickListener(x -> onClick.run());
-        return v;
-    }
+    private StationView station;
 
-    private static final String[] TASKS = {"今日到访村口", "今日进行3次点赞", "今日查看金币助手", "今日查看活动日历",
-            "今日查看壁纸站", "今日查看忍者站"};
-    private final int[] state = {0, 0, 0, 0, 0, 0};          // 0 去完成, 1 领取, 2 已领取
-    private String stationTab = "首页";
-
-    /** 福利站 (12-25): tabs, a list sorted 领取 / 去完成 / 已领取 that is refreshed 0.8 s late, one task that opens a tab. */
-    private void station() { drawStation(); }
-
-    private void openTab(String t) {
-        mark("tab-" + new String[]{"home", "scroll", "village", "station"}[java.util.Arrays.asList("首页", "卷轴", "村口", "福利站").indexOf(t)]);
-        if (t.equals("村口") && state[0] == 0) state[0] = 1;
-        stationTab = t;
-        drawStation();
-    }
-
-    private void drawStation() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackgroundColor(Color.WHITE);
-        l.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        int w = ViewGroup.LayoutParams.MATCH_PARENT;
-        l.addView(plain(stationTab.equals("福利站") ? "福利站" : "情报社", Color.WHITE, Color.BLACK, 20, null),
-                new LinearLayout.LayoutParams(w, dp(56)));
-        LinearLayout body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        l.addView(body, new LinearLayout.LayoutParams(w, 0, 1));
-        if (stationTab.equals("福利站")) {
-            for (int want : new int[]{1, 0, 2}) {
-                for (int i = 0; i < TASKS.length; i++) {
-                    if (state[i] != want) continue;
-                    final int n = i;
-                    LinearLayout r = new LinearLayout(this);
-                    r.addView(plain(TASKS[i], Color.WHITE, Color.BLACK, 20, null), new LinearLayout.LayoutParams(0, dp(56), 1));
-                    r.addView(plain(want == 1 ? "领取" : want == 0 ? "去完成" : "已领取",
-                            want == 1 ? 0xff2e7d32 : want == 0 ? 0xffc62828 : 0xff9e9e9e, Color.WHITE, 18, () -> stationButton(n, want)),
-                            new LinearLayout.LayoutParams(dp(120), dp(44)));
-                    body.addView(r, new LinearLayout.LayoutParams(w, dp(64)));
-                }
-            }
-        } else {
-            body.addView(plain(stationTab + "的内容", 0xff37474f, Color.WHITE, 30, null), new LinearLayout.LayoutParams(w, dp(300)));
-        }
-        LinearLayout tabs = new LinearLayout(this);
-        for (String t : new String[]{"首页", "卷轴", "村口", "福利站"}) {
-            tabs.addView(plain(t, Color.WHITE, 0xff444444, 18, () -> openTab(t)), new LinearLayout.LayoutParams(0, dp(56), 1));
-        }
-        l.addView(tabs, new LinearLayout.LayoutParams(w, dp(56)));
-        setContentView(l);
-    }
-
-    private void stationButton(int n, int shown) {
-        if (shown == 1) {
-            mark("st-claim" + n);
-            state[n] = 2;
-            getWindow().getDecorView().postDelayed(this::drawStation, 800);
-        } else if (shown == 0) {
-            mark("st-open" + n);
-            if (n == 1) return;                      // 点赞: must never be tapped
-            state[n] = 1;
-            if (n == 5) openTab("首页");
-            else getWindow().getDecorView().postDelayed(() -> startActivity(new Intent(this, MockActivity.class)
-                    .putExtra("page", "sub")), n == 3 ? 3200 : 0);          // one opens after the app gave up on it
-        }
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if ("station".equals(getIntent().getStringExtra("page"))) drawStation();
-    }
-
-    /** A page that is still white when it is left again. */
-    private void sub() {
-        LinearLayout l = column();
-        l.setBackgroundColor(Color.WHITE);
-        setContentView(l);
-        l.postDelayed(() -> {
-            if (isFinishing() || isDestroyed()) return;
-            mark("sub-loaded");
-            l.addView(label("终于加载出来的页面"));
-        }, 6000);
-    }
+    private void station() { setContentView(station = new StationView(this)); }
 
     /** 掌上道聚城 (12-25): a spinner without text for 6 s, then 确认角色 whose 领取 only works after 2 s. */
     private void role() {

@@ -164,6 +164,22 @@ final class Finder {
         /** The same for the row of tabs whose label is at y; the system's own bar below it is left out. */
         double tabs(Look o, int y) { return same(o, y - height * 6 / 100, y + height * 15 / 1000); }
 
+        /**
+         * Whether the list row of this button still shows the same text at the same place (left of the button).
+         * Measured on 福利站 (12-26): two different rows at most 0.55.
+         */
+        boolean row(Look o, Hit button) {
+            int half = height * 28 / 1504, x1 = Math.max(0, (button.r.left - button.r.width() / 3) / 8), both = 0, any = 0;
+            for (int y = (button.cy() - half) / 8; y <= (button.cy() + half) / 8; y++) {
+                for (int x = 0; x < x1; x++) {
+                    boolean a = dark.get(y * cols + x), b = o.dark.get(y * cols + x);
+                    if (a && b) both++;
+                    if (a || b) any++;
+                }
+            }
+            return any > 0 && both >= any * 0.8;
+        }
+
         private double same(Look o, int top, int bottom) {
             int from = Math.max(0, top / 8) * cols, to = Math.max(from, bottom / 8 * cols);
             java.util.BitSet a = dark.get(from, to), b = o.dark.get(from, to);
@@ -178,21 +194,30 @@ final class Finder {
     Look look() {
         Bitmap shot = service.screenshot();
         if (shot == null) return null;
+        Look l = look(shot, shot.getWidth(), shot.getHeight());
+        shot.recycle();
+        return l;
+    }
+
+    /** The look of the picture that was read last. */
+    Look pictureLook() { return picture == null ? null : look(null, pictureW, pictureH); }
+
+    private Look look(Bitmap shot, int w, int h) {
         Rect strip = service.overlay == null ? null : service.overlay.rect();
         Look l = new Look();
-        int w = shot.getWidth(), i = 0;
-        l.height = shot.getHeight();
+        int i = 0;
+        l.height = h;
         l.cols = (w + 7) / 8;
         int[] row = new int[w];
-        for (int y = 0; y < l.height; y += 8) {
-            shot.getPixels(row, 0, w, 0, y, w, 1);
+        for (int y = 0; y < h; y += 8) {
+            if (shot != null) shot.getPixels(row, 0, w, 0, y, w, 1);
+            else System.arraycopy(picture, y * w, row, 0, w);
             for (int x = 0; x < w; x += 8, i++) {
                 if (strip != null && strip.contains(x, y)) continue;
                 int c = row[x];
                 if (((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10 < 225) l.dark.set(i);
             }
         }
-        shot.recycle();
         return l;
     }
 

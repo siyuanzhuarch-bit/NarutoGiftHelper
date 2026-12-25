@@ -1,6 +1,6 @@
 {
  "version": 999,
- "minApp": 11,
+ "minApp": 12,
  "updated": "test",
  "note": "emulator test rules for the mock app",
  "platforms": [
@@ -159,8 +159,7 @@
      "max": 6,
      "scroll": 5,
      "after": 1000,
-     "report": "领取 {n} 次",
-     "batch": true
+     "report": "领取 {n} 次"
     },
     {
      "op": "scrollTo",
@@ -559,7 +558,7 @@
   {
    "id": "station",
    "name": "福利站测试",
-   "maxSeconds": 90,
+   "maxSeconds": 300,
    "steps": [
     {
      "op": "launch",
@@ -580,104 +579,9 @@
      "t": "看福利站",
      "exact": true,
      "after": 1500
-    },
-    {
-     "op": "tapSeq",
-     "ts": [
-      "卷轴",
-      "村口",
-      "福利站"
-     ],
-     "region": [
-      0.85,
-      1
-     ],
-     "timeout": 10000,
-     "patient": true,
-     "gap": 900,
-     "fail": "没找到标签"
-    },
-    {
-     "op": "visit",
-     "rows": [
-      "今日到访村口",
-      "今日查看卷轴",
-      "re:查看.币助手|查看金.助手",
-      "今日查看活动日历",
-      "今日查看壁纸",
-      "re:今日查看忍.站"
-     ],
-     "btn": "去完成",
-     "t": "福利站",
-     "exact": true,
-     "region": [
-      0,
-      0.15
-     ],
-     "tab": "福利站",
-     "tabRegion": [
-      0.85,
-      1
-     ],
-     "leave": 2500,
-     "optional": true,
-     "fail": "看完任务回不到福利站",
-     "report": "看了 {n} 个"
-    },
-    {
-     "op": "visit",
-     "rows": [
-      "今日到访村口",
-      "今日查看卷轴",
-      "re:查看.币助手|查看金.助手",
-      "今日查看活动日历",
-      "今日查看壁纸",
-      "re:今日查看忍.站"
-     ],
-     "btn": "去完成",
-     "t": "福利站",
-     "exact": true,
-     "region": [
-      0,
-      0.15
-     ],
-     "tab": "福利站",
-     "tabRegion": [
-      0.85,
-      1
-     ],
-     "leave": 2500,
-     "optional": true,
-     "fail": "看完任务回不到福利站",
-     "report": "补看了 {n} 个",
-     "max": 0,
-     "dwell": 1000
-    },
-    {
-     "op": "tapAll",
-     "t": "领取",
-     "exact": true,
-     "max": 30,
-     "batch": true,
-     "after": 300,
-     "report": "领取点了 {n} 下"
-    },
-    {
-     "op": "backTo",
-     "t": "福利站",
-     "exact": true,
-     "region": [
-      0,
-      0.15
-     ],
-     "tab": "福利站",
-     "tabRegion": [
-      0.85,
-      1
-     ],
-     "fail": "不在福利站"
     }
-   ]
+   ],
+   "appendFrom": "fuli"
   },
   {
    "id": "role",
