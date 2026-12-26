@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['main', 'fix/**']
-    paths: ['android/**', 'test/**', 'tools/**', '.github/workflows/emulator.yml']
+    paths: ['android/**', 'rules/**', 'test/**', 'tools/**', '.github/workflows/emulator.yml']
 
 permissions:
   contents: read
