@@ -30,7 +30,8 @@ public class MockActivity extends Activity {
         else if ("guide".equals(page)) guide();
         else if ("late".equals(page)) late();
         else if ("station".equals(page)) station();
-        else if ("role".equals(page)) role();
+        else if ("role".equals(page) || "role7".equals(page)) role("role7".equals(page));
+        else if ("cover".equals(page)) cover();
         else if ("tasks".equals(page)) tasks();
         else if ("detail".equals(page)) detail();
         else home();
@@ -140,8 +141,8 @@ public class MockActivity extends Activity {
     @Override
     public void onBackPressed() {
         String page = getIntent().getStringExtra("page");
-        if ("late".equals(page) && greyLayer != null && greyLayer.getParent() != null) {
-            mark("late-grey-back");
+        if (("late".equals(page) || "cover".equals(page)) && greyLayer != null && greyLayer.getParent() != null) {
+            mark(page + "-grey-back");
             ((ViewGroup) greyLayer.getParent()).removeView(greyLayer);
         } else if ("ads".equals(page) || "guide".equals(page) || "late".equals(page)) mark(page + "-back");   // Back does nothing here
         else {
@@ -229,13 +230,44 @@ public class MockActivity extends Activity {
 
     private void station() { setContentView(station = new StationView(this)); }
 
-    /** 掌上道聚城 (12-25): a spinner without text for 6 s, then 确认角色 whose 领取 only works after 2 s. */
-    private void role() {
+    /**
+     * 掌上道聚城, 礼包中心. Days 1-6 (12-25, 12-26): 一键领取, a spinner without text for 6 s, 确认角色 whose 领取 only
+     * works after 2 s, then the result. Day 7 (12-27): 一键领取 does nothing, only 签到 on the day itself claims.
+     */
+    private void role(boolean day7) {
+        String id = day7 ? "day7-" : "role-";
         android.widget.FrameLayout f = new android.widget.FrameLayout(this);
         LinearLayout p = column();
-        for (String t : new String[]{"火影忍者手游", "福利礼包", "聚豆礼包", "7日签到礼包", "2个免费礼包可"}) p.addView(label(t));
-        p.addView(button("一键领取", () -> {
-            mark("role-oneclick");
+        for (String t : new String[]{"火影忍者手游", "福利礼包", "聚豆礼包"}) p.addView(label(t));
+        LinearLayout row = new LinearLayout(this);
+        row.addView(label(day7 ? "1个免费礼包可一键领取" : "2个免费礼包可一键领取"));
+        p.addView(row);
+        p.addView(label("7日签到礼包"));
+        p.addView(new View(this), new LinearLayout.LayoutParams(10, dp(260)));
+        Button[] sign = {null};
+        Runnable result = () -> {
+            LinearLayout busy = column();
+            busy.setClickable(true);
+            busy.addView(label("领取中"));
+            f.addView(busy);
+            f.postDelayed(() -> {
+                f.removeView(busy);
+                sign[0].setText("已签到");
+                sign[0].setEnabled(false);
+                LinearLayout box = column();
+                box.setClickable(true);
+                box.addView(label("恭喜您领取了1个礼包"));
+                box.addView(button("确认", () -> {
+                    mark(id + "confirmed");
+                    f.removeView(box);
+                }));
+                box.addView(button("进入游戏", () -> mark(id + "game")));
+                f.addView(box);
+            }, 2500);
+        };
+        row.addView(button("一键领取", () -> {
+            mark(id + "oneclick");
+            if (day7) return;
             f.postDelayed(() -> {
                 LinearLayout box = column();
                 box.setClickable(true);
@@ -243,15 +275,40 @@ public class MockActivity extends Activity {
                 box.addView(label("确认角色"));
                 boolean[] ready = {false};
                 box.postDelayed(() -> ready[0] = true, 2000);
-                Button ok = button("领取", () -> {
-                    mark(ready[0] ? "role-claimed" : "role-grey");
-                    if (ready[0]) f.removeView(box);
-                });
-                box.addView(ok);
+                box.addView(button("领取", () -> {
+                    mark(ready[0] ? id + "claimed" : id + "grey");
+                    if (!ready[0]) return;
+                    f.removeView(box);
+                    result.run();
+                }));
                 f.addView(box);
             }, 6000);
         }));
+        sign[0] = button("签到", () -> {
+            mark(id + "sign");
+            result.run();
+        });
+        p.addView(sign[0]);
+        p.addView(label("高招S回流礼包"));
+        p.addView(button("立即领取", () -> mark(id + "return")));
         f.addView(p);
+        setContentView(f);
+    }
+
+    /** 掌上道聚城 12-27: a picture ad without words we know lies over the shaded page; only Back closes it. */
+    private void cover() {
+        android.widget.FrameLayout f = new android.widget.FrameLayout(this);
+        LinearLayout p = column();
+        p.addView(label("大图下的首页"));
+        p.addView(new View(this), new LinearLayout.LayoutParams(10, 0, 1));
+        p.addView(label("我的"));
+        f.addView(p);
+        greyLayer = new android.widget.FrameLayout(this);
+        greyLayer.setBackgroundColor(0xb8000000);
+        greyLayer.setClickable(true);
+        View art = drawn("海量首发好礼放送", 0xffe0a040, () -> mark("cover-ad-opened"));
+        ((ViewGroup) greyLayer).addView(art, new android.widget.FrameLayout.LayoutParams(dp(700), dp(400), android.view.Gravity.CENTER));
+        f.addView(greyLayer);
         setContentView(f);
     }
 
@@ -275,7 +332,7 @@ public class MockActivity extends Activity {
         l.addView(button("看广告页", () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", "ads"))));
         l.addView(button("看引导页", () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", "guide"))));
         LinearLayout pages = new LinearLayout(this);
-        String[][] more = {{"看慢首页", "late"}, {"看福利站", "station"}, {"看掌聚", "role"}};
+        String[][] more = {{"看慢首页", "late"}, {"看福利站", "station"}, {"看掌聚", "role"}, {"看第七天", "role7"}, {"看大图", "cover"}};
         for (String[] m : more) {
             pages.addView(button(m[0], () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", m[1]))));
         }

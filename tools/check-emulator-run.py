@@ -88,8 +88,16 @@ if runs:
          "no wrong 去完成 tapped although the list moved, mini program never closed")
     ro = r1.get("role", {})
     print("   role:", ro.get("status"), ro.get("notes"), ro.get("error"))
-    need("一键领取成功" in ro.get("notes", []) and marks.count("role-claimed") == 1 and marks.count("role-oneclick") == 1,
-         "确认角色 waited for behind a spinner, 领取 tapped until it worked")
+    need(ro.get("status") == "OK" and "一键领取成功" in ro.get("notes", []) and marks.count("role-claimed") == 1
+         and marks.count("role-oneclick") == 1 and "role-sign" not in marks, "一键领取: waited behind the spinner, 领取 until it worked, result read")
+    d7 = r1.get("role7", {})
+    print("   role7:", d7.get("status"), d7.get("notes"), d7.get("error"))
+    need(d7.get("status") == "OK" and "7日签到礼包成功" in d7.get("notes", []) and marks.count("day7-sign") == 1, "day 7: 一键领取 is dead, 签到 tapped instead")
+    need("role-confirmed" in marks and "day7-confirmed" in marks and not {"role-game", "day7-game", "role-return", "day7-return"} & set(marks),
+         "result closed with 确认, never 进入游戏, 回流礼包 left alone")
+    co = r1.get("cover", {})
+    print("   cover:", co.get("status"), co.get("notes"), co.get("error"))
+    need(co.get("status") == "OK" and marks.count("cover-grey-back") == 1 and not {"cover-ad-opened", "cover-back"} & set(marks), "picture ad without a close button: one Back")
     miss = r1.get("missing", {})
     print("   missing:", miss.get("status"), miss.get("error"))
     need(miss.get("status") == "FAIL" and "这个应用不存在" in miss.get("error", ""), "missing app → FAIL with a clear reason")

@@ -38,7 +38,7 @@ final class Engine extends Thread {
 
     /** Default words of buttons that close an ad or notice (short labels only). */
     static final String[] CLOSERS = {"跳过", "关闭", "我知道了", "知道了", "以后再说", "下次再说", "稍后再说", "暂不",
-            "残忍拒绝", "不感兴趣", "取消关注"};
+            "残忍拒绝", "不感兴趣", "取消关注", "收下啦"};
 
     /** Buttons that lead through a new-feature guide; Back does not close it (掌上道聚城 12-23). */
     static final String[] NEXTS = {"下一步", "下步"};   // OCR sometimes loses the 一
@@ -430,6 +430,10 @@ final class Engine extends Thread {
         final long began = since;
         long dimSince = 0, dimBackAt = 0;
         boolean busySaid = false;
+        // a tab label of the page below: shaded, it proves that a popup lies over the page, whatever it shows
+        Finder.Spec behind = st.has("behind") ? new Finder.Spec(st.optString("behind"), true, 0.85f, 1) : null;
+        long shadeSince = 0;
+        int shadeBacks = 0;
         while (true) {
             check();
             // text behind a dimmed popup is still readable, so a visible marker alone does not prove
@@ -489,6 +493,26 @@ final class Engine extends Thread {
                 }
             }
             int[] ring = rings && close == null && next == null && ringTaps < 3 ? f.closeRing() : null;
+            Finder.Hit under = behind == null || close != null || ad != null || ring != null || next != null || shadeBacks >= 4
+                    ? null : first(f.filter(all, behind));
+            if (under != null && f.shaded(under)) {
+                clearSince = 0;
+                if (shadeSince == 0) shadeSince = now;
+                if (now - shadeSince >= 1000) {
+                    if (shadeBacks++ == 0) evidence("cover", "有大图弹窗盖着页面，没有看到关闭按钮");
+                    line("有大图弹窗盖着页面，按返回关掉");
+                    closed++;
+                    s.pressBack();
+                    pause(1000);
+                    reopenIfLeft(triedClosers);
+                    shadeSince = 0;
+                    since = System.currentTimeMillis();
+                } else {
+                    pause(300);
+                }
+                continue;
+            }
+            shadeSince = 0;
             if (close == null && ad == null && ring == null && next == null) {
                 if (!f.filter(all, marker).isEmpty()) {
                     if (clearSince == 0) clearSince = now;

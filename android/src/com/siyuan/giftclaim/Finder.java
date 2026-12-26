@@ -149,6 +149,23 @@ final class Finder {
     }
 
     /**
+     * Whether the surroundings of this text are shaded, as the tab bar of a page is while a popup lies over it
+     * (掌上道聚城 12-27: 69 of 255 under a picture ad, 255 without).
+     */
+    boolean shaded(Hit h) {
+        if (picture == null) return false;
+        int n = 0, bright = 0, m = h.h();
+        for (int y = Math.max(0, h.r.top - m / 4); y < Math.min(pictureH, h.r.bottom + m / 4); y += 3) {
+            for (int x = Math.max(0, h.r.left - m); x < Math.min(pictureW, h.r.right + m); x += 3) {
+                int c = picture[y * pictureW + x];
+                n++;
+                if (((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10 >= 170) bright++;
+            }
+        }
+        return n > 0 && bright * 10 < n;
+    }
+
+    /**
      * Where the screen has something darker than its background, on a coarse grid: enough to tell whether a page
      * was left or came back without reading any text (a reading takes about a second, this 0.1 s).
      * Measured on 福利站 (12-25): same page 0.92, another page at most 0.37; the tab bar on another tab 0.75,

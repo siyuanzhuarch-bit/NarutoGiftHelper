@@ -1,8 +1,8 @@
 {
- "version": 10,
+ "version": 11,
  "minApp": 12,
- "updated": "2026-12-26",
- "note": "福利站：盯着活跃度，不到 100 就继续补；每次点之前核对那一行有没有变",
+ "updated": "2026-12-27",
+ "note": "掌聚：一键领取没反应就直接点当天的「签到」，看到「恭喜您领取」才算领到；大图广告马上关",
  "platforms": [
   {
    "id": "xinyue",
@@ -29,7 +29,8 @@
      "max": 4,
      "timeout": 12000,
      "calm": 800,
-     "fail": "关不掉开屏广告/弹窗，没到首页"
+     "fail": "关不掉开屏广告/弹窗，没到首页",
+     "behind": "我的"
     },
     {
      "op": "tap",
@@ -546,7 +547,8 @@
      "max": 6,
      "timeout": 25000,
      "calm": 1200,
-     "fail": "关不掉开屏广告/弹窗，没到首页"
+     "fail": "关不掉开屏广告/弹窗，没到首页",
+     "behind": "我的"
     },
     {
      "op": "tap",
@@ -610,9 +612,10 @@
        "op": "clearPopups",
        "t": "re:火影忍者手游|^绑定角色|我的反馈|^尊享商城$",
        "max": 4,
-       "timeout": 15000,
+       "timeout": 8000,
        "calm": 800,
-       "fail": "关不掉弹窗，进不了礼包中心"
+       "fail": "关不掉弹窗，进不了礼包中心",
+       "behind": "我的"
       },
       {
        "op": "if",
@@ -686,9 +689,10 @@
            "op": "clearPopups",
            "t": "re:火影忍者手游|^绑定角色|我的反馈|^尊享商城$",
            "max": 4,
-           "timeout": 15000,
+           "timeout": 8000,
            "calm": 800,
-           "fail": "关不掉弹窗，进不了礼包中心"
+           "fail": "关不掉弹窗，进不了礼包中心",
+           "behind": "我的"
           },
           {
            "op": "if",
@@ -910,159 +914,255 @@
        "row": "re:免费礼包可",
        "btn": "re:^.?键领取$",
        "timeout": 3000,
-       "after": 1000,
+       "after": 500,
        "else": [
         {
          "op": "tapNear",
          "anchor": "re:免费礼包可",
          "fx": 0.49,
          "timeout": 1000,
-         "after": 1000,
+         "after": 500,
          "optional": true
         }
        ]
       },
       {
        "op": "if",
-       "exists": "确认角色",
-       "timeout": 20000,
+       "exists": "re:确认角色|领取中|恭喜您|领取失败",
+       "timeout": 9000,
        "patient": true,
        "then": [
-        {
-         "op": "tap",
-         "t": "领取",
-         "exact": true,
-         "region": [
-          0.55,
-          1
-         ],
-         "timeout": 6000,
-         "after": 1000,
-         "again": 7,
-         "optional": true
-        },
         {
          "op": "if",
          "exists": "确认角色",
          "timeout": 0,
          "then": [
           {
-           "op": "note",
-           "msg": "「确认角色」里的领取点了几次都没反应，没领到",
-           "level": "warn",
-           "evidence": true
-          },
+           "op": "tap",
+           "t": "领取",
+           "exact": true,
+           "region": [
+            0.55,
+            1
+           ],
+           "timeout": 6000,
+           "after": 1000,
+           "again": 7,
+           "optional": true
+          }
+         ]
+        },
+        {
+         "op": "if",
+         "exists": "re:恭喜您|领取失败",
+         "timeout": 20000,
+         "patient": true,
+         "then": [
           {
-           "op": "back"
+           "op": "if",
+           "exists": "领取失败",
+           "timeout": 0,
+           "then": [
+            {
+             "op": "note",
+             "msg": "一键领取：页面提示领取失败",
+             "level": "warn",
+             "evidence": true
+            },
+            {
+             "op": "tap",
+             "t": "确定",
+             "exact": true,
+             "timeout": 2000,
+             "after": 800,
+             "again": 2,
+             "optional": true
+            }
+           ],
+           "else": [
+            {
+             "op": "note",
+             "msg": "一键领取成功",
+             "evidence": true
+            },
+            {
+             "op": "tap",
+             "t": "确认",
+             "exact": true,
+             "timeout": 2000,
+             "after": 800,
+             "again": 2,
+             "optional": true
+            }
+           ]
           }
          ],
          "else": [
           {
            "op": "note",
-           "msg": "一键领取成功",
+           "msg": "一键领取：点了以后没看到结果",
+           "level": "warn",
            "evidence": true
           },
           {
-           "op": "tap",
-           "t": "re:^(我知道了|知道了|确定|好的)$",
-           "timeout": 1500,
-           "still": 1000,
-           "after": 700,
-           "optional": true
+           "op": "if",
+           "exists": "确认角色",
+           "timeout": 0,
+           "then": [
+            {
+             "op": "back"
+            }
+           ]
           }
          ]
         }
        ],
        "else": [
         {
+         "op": "note",
+         "msg": "点了一键领取，页面没有反应",
+         "evidence": true
+        },
+        {
          "op": "if",
-         "exists": "键领取",
-         "timeout": 1000,
-         "then": [
-          {
-           "op": "tapRow",
-           "row": "re:免费礼包可",
-           "btn": "re:^.?键领取$",
-           "timeout": 3000,
-           "after": 1000,
-           "else": [
-            {
-             "op": "tapNear",
-             "anchor": "re:免费礼包可",
-             "fx": 0.49,
-             "timeout": 1000,
-             "after": 1000,
-             "optional": true
-            }
-           ]
-          },
+         "exists": "签到",
+         "exact": true,
+         "region": [
+          0.4,
+          1
+         ],
+         "timeout": 1500,
+         "still": 1000,
+         "else": [
           {
            "op": "if",
-           "exists": "确认角色",
-           "timeout": 20000,
-           "patient": true,
+           "exists": "回流礼包",
+           "timeout": 0,
            "then": [
             {
-             "op": "tap",
-             "t": "领取",
-             "exact": true,
-             "region": [
-              0.55,
-              1
-             ],
-             "timeout": 6000,
-             "after": 1000,
-             "again": 7,
-             "optional": true
+             "op": "note",
+             "msg": "剩下的免费礼包是回流礼包，领不了"
+            }
+           ],
+           "else": [
+            {
+             "op": "tapRow",
+             "row": "re:免费礼包可",
+             "btn": "re:^.?键领取$",
+             "timeout": 3000,
+             "after": 500,
+             "else": [
+              {
+               "op": "tapNear",
+               "anchor": "re:免费礼包可",
+               "fx": 0.49,
+               "timeout": 1000,
+               "after": 500,
+               "optional": true
+              }
+             ]
             },
             {
              "op": "if",
-             "exists": "确认角色",
-             "timeout": 0,
+             "exists": "re:确认角色|领取中|恭喜您|领取失败",
+             "timeout": 9000,
+             "patient": true,
              "then": [
               {
-               "op": "note",
-               "msg": "「确认角色」里的领取点了几次都没反应，没领到",
-               "level": "warn",
-               "evidence": true
+               "op": "if",
+               "exists": "确认角色",
+               "timeout": 0,
+               "then": [
+                {
+                 "op": "tap",
+                 "t": "领取",
+                 "exact": true,
+                 "region": [
+                  0.55,
+                  1
+                 ],
+                 "timeout": 6000,
+                 "after": 1000,
+                 "again": 7,
+                 "optional": true
+                }
+               ]
               },
               {
-               "op": "back"
+               "op": "if",
+               "exists": "re:恭喜您|领取失败",
+               "timeout": 20000,
+               "patient": true,
+               "then": [
+                {
+                 "op": "if",
+                 "exists": "领取失败",
+                 "timeout": 0,
+                 "then": [
+                  {
+                   "op": "note",
+                   "msg": "一键领取：页面提示领取失败",
+                   "level": "warn",
+                   "evidence": true
+                  },
+                  {
+                   "op": "tap",
+                   "t": "确定",
+                   "exact": true,
+                   "timeout": 2000,
+                   "after": 800,
+                   "again": 2,
+                   "optional": true
+                  }
+                 ],
+                 "else": [
+                  {
+                   "op": "note",
+                   "msg": "一键领取成功",
+                   "evidence": true
+                  },
+                  {
+                   "op": "tap",
+                   "t": "确认",
+                   "exact": true,
+                   "timeout": 2000,
+                   "after": 800,
+                   "again": 2,
+                   "optional": true
+                  }
+                 ]
+                }
+               ],
+               "else": [
+                {
+                 "op": "note",
+                 "msg": "一键领取：点了以后没看到结果",
+                 "level": "warn",
+                 "evidence": true
+                },
+                {
+                 "op": "if",
+                 "exists": "确认角色",
+                 "timeout": 0,
+                 "then": [
+                  {
+                   "op": "back"
+                  }
+                 ]
+                }
+               ]
               }
              ],
              "else": [
               {
                "op": "note",
-               "msg": "一键领取成功",
+               "msg": "点了两次一键领取都没有反应，没领到",
+               "level": "warn",
                "evidence": true
-              },
-              {
-               "op": "tap",
-               "t": "re:^(我知道了|知道了|确定|好的)$",
-               "timeout": 1500,
-               "still": 1000,
-               "after": 700,
-               "optional": true
               }
              ]
             }
-           ],
-           "else": [
-            {
-             "op": "note",
-             "msg": "点了两次一键领取，都没弹出「确认角色」，没领到",
-             "level": "warn",
-             "evidence": true
-            }
            ]
-          }
-         ],
-         "else": [
-          {
-           "op": "note",
-           "msg": "点了一键领取，没弹出「确认角色」，不确定有没有领到",
-           "level": "warn",
-           "evidence": true
           }
          ]
         }
@@ -1078,63 +1178,342 @@
      ]
     },
     {
-     "op": "tapAll",
-     "t": "立即领取",
+     "op": "if",
+     "exists": "签到",
      "exact": true,
-     "max": 3,
-     "scroll": 2,
-     "after": 1200,
-     "report": "「立即领取」点了 {n} 次",
-     "each": [
+     "region": [
+      0.4,
+      1
+     ],
+     "timeout": 1500,
+     "still": 1000,
+     "then": [
+      {
+       "op": "tap",
+       "t": "签到",
+       "exact": true,
+       "region": [
+        0.4,
+        1
+       ],
+       "timeout": 2000,
+       "after": 500,
+       "optional": true
+      },
       {
        "op": "if",
-       "exists": "确认角色",
-       "timeout": 12000,
+       "exists": "re:确认角色|领取中|恭喜您|领取失败",
+       "timeout": 9000,
        "patient": true,
        "then": [
-        {
-         "op": "tap",
-         "t": "领取",
-         "exact": true,
-         "region": [
-          0.55,
-          1
-         ],
-         "timeout": 6000,
-         "after": 1000,
-         "again": 7,
-         "optional": true
-        },
         {
          "op": "if",
          "exists": "确认角色",
          "timeout": 0,
          "then": [
           {
-           "op": "note",
-           "msg": "「确认角色」里的领取点了几次都没反应，没领到",
-           "level": "warn",
-           "evidence": true
-          },
+           "op": "tap",
+           "t": "领取",
+           "exact": true,
+           "region": [
+            0.55,
+            1
+           ],
+           "timeout": 6000,
+           "after": 1000,
+           "again": 7,
+           "optional": true
+          }
+         ]
+        },
+        {
+         "op": "if",
+         "exists": "re:恭喜您|领取失败",
+         "timeout": 20000,
+         "patient": true,
+         "then": [
           {
-           "op": "back"
+           "op": "if",
+           "exists": "领取失败",
+           "timeout": 0,
+           "then": [
+            {
+             "op": "note",
+             "msg": "7日签到礼包：页面提示领取失败",
+             "level": "warn",
+             "evidence": true
+            },
+            {
+             "op": "tap",
+             "t": "确定",
+             "exact": true,
+             "timeout": 2000,
+             "after": 800,
+             "again": 2,
+             "optional": true
+            }
+           ],
+           "else": [
+            {
+             "op": "note",
+             "msg": "7日签到礼包成功",
+             "evidence": true
+            },
+            {
+             "op": "tap",
+             "t": "确认",
+             "exact": true,
+             "timeout": 2000,
+             "after": 800,
+             "again": 2,
+             "optional": true
+            }
+           ]
           }
          ],
          "else": [
           {
            "op": "note",
-           "msg": "立即领取成功",
+           "msg": "7日签到礼包：点了以后没看到结果",
+           "level": "warn",
            "evidence": true
           },
           {
-           "op": "tap",
-           "t": "re:^(我知道了|知道了|确定|好的)$",
-           "timeout": 1500,
-           "still": 1000,
-           "after": 700,
-           "optional": true
+           "op": "if",
+           "exists": "确认角色",
+           "timeout": 0,
+           "then": [
+            {
+             "op": "back"
+            }
+           ]
           }
          ]
+        }
+       ],
+       "else": [
+        {
+         "op": "tap",
+         "t": "签到",
+         "exact": true,
+         "region": [
+          0.4,
+          1
+         ],
+         "timeout": 2000,
+         "after": 500,
+         "optional": true
+        },
+        {
+         "op": "if",
+         "exists": "re:确认角色|领取中|恭喜您|领取失败",
+         "timeout": 9000,
+         "patient": true,
+         "then": [
+          {
+           "op": "if",
+           "exists": "确认角色",
+           "timeout": 0,
+           "then": [
+            {
+             "op": "tap",
+             "t": "领取",
+             "exact": true,
+             "region": [
+              0.55,
+              1
+             ],
+             "timeout": 6000,
+             "after": 1000,
+             "again": 7,
+             "optional": true
+            }
+           ]
+          },
+          {
+           "op": "if",
+           "exists": "re:恭喜您|领取失败",
+           "timeout": 20000,
+           "patient": true,
+           "then": [
+            {
+             "op": "if",
+             "exists": "领取失败",
+             "timeout": 0,
+             "then": [
+              {
+               "op": "note",
+               "msg": "7日签到礼包：页面提示领取失败",
+               "level": "warn",
+               "evidence": true
+              },
+              {
+               "op": "tap",
+               "t": "确定",
+               "exact": true,
+               "timeout": 2000,
+               "after": 800,
+               "again": 2,
+               "optional": true
+              }
+             ],
+             "else": [
+              {
+               "op": "note",
+               "msg": "7日签到礼包成功",
+               "evidence": true
+              },
+              {
+               "op": "tap",
+               "t": "确认",
+               "exact": true,
+               "timeout": 2000,
+               "after": 800,
+               "again": 2,
+               "optional": true
+              }
+             ]
+            }
+           ],
+           "else": [
+            {
+             "op": "note",
+             "msg": "7日签到礼包：点了以后没看到结果",
+             "level": "warn",
+             "evidence": true
+            },
+            {
+             "op": "if",
+             "exists": "确认角色",
+             "timeout": 0,
+             "then": [
+              {
+               "op": "back"
+              }
+             ]
+            }
+           ]
+          }
+         ],
+         "else": [
+          {
+           "op": "note",
+           "msg": "点了两次签到都没有反应，没领到",
+           "level": "warn",
+           "evidence": true
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "if",
+     "exists": "回流礼包",
+     "timeout": 0,
+     "else": [
+      {
+       "op": "tapAll",
+       "t": "立即领取",
+       "exact": true,
+       "max": 3,
+       "scroll": 2,
+       "after": 500,
+       "report": "「立即领取」点了 {n} 次",
+       "each": [
+        {
+         "op": "if",
+         "exists": "re:确认角色|领取中|恭喜您|领取失败",
+         "timeout": 9000,
+         "patient": true,
+         "then": [
+          {
+           "op": "if",
+           "exists": "确认角色",
+           "timeout": 0,
+           "then": [
+            {
+             "op": "tap",
+             "t": "领取",
+             "exact": true,
+             "region": [
+              0.55,
+              1
+             ],
+             "timeout": 6000,
+             "after": 1000,
+             "again": 7,
+             "optional": true
+            }
+           ]
+          },
+          {
+           "op": "if",
+           "exists": "re:恭喜您|领取失败",
+           "timeout": 20000,
+           "patient": true,
+           "then": [
+            {
+             "op": "if",
+             "exists": "领取失败",
+             "timeout": 0,
+             "then": [
+              {
+               "op": "note",
+               "msg": "立即领取：页面提示领取失败",
+               "level": "warn",
+               "evidence": true
+              },
+              {
+               "op": "tap",
+               "t": "确定",
+               "exact": true,
+               "timeout": 2000,
+               "after": 800,
+               "again": 2,
+               "optional": true
+              }
+             ],
+             "else": [
+              {
+               "op": "note",
+               "msg": "立即领取成功",
+               "evidence": true
+              },
+              {
+               "op": "tap",
+               "t": "确认",
+               "exact": true,
+               "timeout": 2000,
+               "after": 800,
+               "again": 2,
+               "optional": true
+              }
+             ]
+            }
+           ],
+           "else": [
+            {
+             "op": "note",
+             "msg": "立即领取：点了以后没看到结果",
+             "level": "warn",
+             "evidence": true
+            },
+            {
+             "op": "if",
+             "exists": "确认角色",
+             "timeout": 0,
+             "then": [
+              {
+               "op": "back"
+              }
+             ]
+            }
+           ]
+          }
+         ],
+         "else": []
         }
        ]
       }
