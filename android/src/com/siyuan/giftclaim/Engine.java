@@ -109,38 +109,25 @@ final class Engine extends Thread {
             for (JSONObject p : chosen) {
                 if (stopReason != null) break;
                 n++;
-                cur = new RunReport.Platform();
-                cur.id = p.optString("id");
-                cur.name = p.optString("name");
-                report.platforms.add(cur);
-                s.overlay.status(n + "/" + chosen.size() + " " + cur.name);
-                long t0 = System.currentTimeMillis();
-                deadline = t0 + p.optLong("maxSeconds", 240) * 1000;
-                try {
-                    exec(p.optJSONArray("steps"));
-                    if (cur.notes.isEmpty()) cur.note("完成");
-                } catch (Done d) {
-                    // the rules ended this platform early on purpose
-                } catch (Fail e) {
-                    cur.status = RunReport.FAIL;
-                    cur.error = e.getMessage();
-                    line("❌ " + e.getMessage());
-                    evidence("fail", e.getMessage());
-                } catch (Stopped e) {
-                    cur.status = RunReport.STOPPED;
-                    cur.error = "已停止";
-                    // the user stops when something is stuck: keep the screen, so no screenshot by hand is needed
-                    if (GiftService.ready()) evidence("stopped", "运行中被停止：" + stopReason);
-                    break;
-                } catch (RuntimeException e) {
-                    cur.status = RunReport.FAIL;
-                    cur.error = "程序出错：" + e;
-                    line("❌ 程序出错：" + android.util.Log.getStackTraceString(e));
-                    evidence("crash", String.valueOf(e));
-                } finally {
-                    cur.ms = System.currentTimeMillis() - t0;
-                    Log.app(s, cur.name + " → " + cur.status + " " + String.join("；", cur.notes) + " " + cur.error);
-                }
+                if (!platform(p, n + "/" + chosen.size())) break;
+            }
+            // what did not work out gets one more try: by then a slow server or a one-time popup is often gone
+            for (int i = 0; i < chosen.size() && stopReason == null; i++) {
+                RunReport.Platform first = report.platforms.get(i);
+                boolean bad = RunReport.FAIL.equals(first.status) || RunReport.WARN.equals(first.status);
+                if (!bad || notInstalled.contains(first.id) || !chosen.get(i).optBoolean("retry", true)) continue;
+                boolean go = platform(chosen.get(i), "补一次");
+                RunReport.Platform second = report.platforms.remove(report.platforms.size() - 1);
+                first.log.add("—— 没成功，自动补跑一次 ——");
+                first.log.addAll(second.log);
+                first.files.addAll(second.files);
+                first.ms += second.ms;
+                first.status = second.status;
+                first.error = second.error;
+                first.notes.clear();
+                first.notes.addAll(second.notes);
+                first.note("自动补跑了一次");
+                if (!go) break;
             }
         } finally {
             report.stop = stopReason == null ? "" : stopReason;
@@ -161,6 +148,104 @@ final class Engine extends Thread {
             }
             Net.uploadAsync(s, report);
         }
+    }
+
+    private final Set<String> notInstalled = new HashSet<>();
+
+    /** Runs one platform into a new entry of the report; false when the user stopped. */
+    private boolean platform(JSONObject p, String count) {
+        cur = new RunReport.Platform();
+        cur.id = p.optString("id");
+        cur.name = p.optString("name");
+        report.platforms.add(cur);
+        adTaps = 0;
+        adBacksDone = 0;
+        coveredSince = 0;
+        adSaved = false;
+        lastPkg = null;
+        s.overlay.status(count + " " + cur.name);
+        long t0 = System.currentTimeMillis();
+        deadline = t0 + p.optLong("maxSeconds", 240) * 1000;
+        try {
+            exec(p.optJSONArray("steps"));
+            if (cur.notes.isEmpty()) cur.note("完成");
+        } catch (Done d) {
+            // the rules ended this platform early on purpose
+        } catch (Fail e) {
+            cur.status = RunReport.FAIL;
+            cur.error = e.getMessage();
+            line("❌ " + e.getMessage());
+            evidence("fail", e.getMessage());
+        } catch (Stopped e) {
+            cur.status = RunReport.STOPPED;
+            cur.error = "已停止";
+            // the user stops when something is stuck: keep the screen, so no screenshot by hand is needed
+            if (GiftService.ready()) evidence("stopped", "运行中被停止：" + stopReason);
+            return false;
+        } catch (RuntimeException e) {
+            cur.status = RunReport.FAIL;
+            cur.error = "程序出错：" + e;
+            line("❌ 程序出错：" + android.util.Log.getStackTraceString(e));
+            evidence("crash", String.valueOf(e));
+        } finally {
+            cur.ms = System.currentTimeMillis() - t0;
+            Log.app(s, cur.name + " → " + cur.status + " " + String.join("；", cur.notes) + " " + cur.error);
+        }
+        return true;
+    }
+
+    // ------------------------------------------------------------------ ads and loading layers, at any step
+
+    private int adTaps, adBacksDone;
+    private long coveredSince;
+    private boolean adSaved, loadingSaid;
+
+    /**
+     * Called whenever a step does not find what it looks for: is something lying over the page? 1: an ad was closed,
+     * look again. 2: the page is still loading (grey layer, nothing on it), wait and tap nothing. 0: neither.
+     */
+    private int guard(List<Finder.Hit> all) {
+        long now = System.currentTimeMillis();
+        if (!f.covered()) {
+            coveredSince = 0;
+            loadingSaid = false;
+            return 0;
+        }
+        if (coveredSince == 0) coveredSince = now;
+        Finder.Hit ad = firstShort(all, Arrays.asList(AD_CUES));
+        if (ad == null && now - coveredSince < 1200) return 2;      // a window we want may still be opening
+        int[] x = adTaps < 8 ? f.closeMark() : null;
+        if (x != null) {
+            adTaps++;
+            if (!adSaved) {
+                adSaved = true;
+                evidence("ad", "弹出了广告");
+                cur.note("关掉了中途弹出的广告");
+            }
+            line("有广告盖着，点叉号关掉");
+            tapAt(x[0], x[1], "叉号");
+            pause(900);
+            f.forgetPicture();
+            coveredSince = 0;
+            return 1;
+        }
+        if (f.dimmed() || busyWord(all) != null) {
+            if (now - coveredSince > 45000) return 0;               // it hangs: let the step decide
+            if (!loadingSaid) line("页面变暗，还在加载，等它加载完");
+            loadingSaid = true;
+            return 2;
+        }
+        // an ad whose × is off the screen; in a mini program Back would close the whole program
+        if (ad != null && adBacksDone < 3 && !f.foreground().contains("com.tencent.mm")) {
+            adBacksDone++;
+            line("有广告（「" + ad.label + "」），没找到叉号，按返回关掉");
+            s.pressBack();
+            pause(1200);
+            f.forgetPicture();
+            coveredSince = 0;
+            return 1;
+        }
+        return 0;
     }
 
     // ------------------------------------------------------------------ interpreter
@@ -313,6 +398,7 @@ final class Engine extends Thread {
         String pkg = s.launch(app, pkgs, st.optBoolean("fresh", true));
         if (pkg == null) {
             line("没能打开「" + app + "」");
+            notInstalled.add(cur.id);
             String why = st.optString("fail", "手机上没找到「" + app + "」，或系统不让打开");
             if (!st.optBoolean("optional") && !st.has("else")) throw new Fail(why);
             return false;
@@ -474,7 +560,17 @@ final class Engine extends Thread {
                         dimSince = now;
                         line("页面发灰，弹窗还没加载出来");
                     }
-                    if (dimBackAt == 0 ? now - dimSince < 1500 : now - dimBackAt < 1000) {
+                    int[] x = dimBackAt == 0 && ringTaps < 3 ? f.closeMark() : null;
+                    if (x != null) {        // its picture is missing, its × is already there (心悦 12-28)
+                        ringTaps++;
+                        closed++;
+                        line("弹窗还没加载完，叉号已经有了，直接点叉号");
+                        tapAt(x[0], x[1], "叉号");
+                        pause(1000);
+                        since = System.currentTimeMillis();
+                        continue;
+                    }
+                    if (dimBackAt == 0 ? now - dimSince < 3000 : now - dimBackAt < 1000) {
                         clearSince = 0;
                         since = now;
                         pause(400);
@@ -492,7 +588,8 @@ final class Engine extends Thread {
                     // still grey after Back: go on, the next tap on the grey layer usually closes it
                 }
             }
-            int[] ring = rings && close == null && next == null && ringTaps < 3 ? f.closeRing() : null;
+            // a × counts only when something lies over the page or an ad word shows
+            int[] ring = close == null && next == null && ringTaps < 4 && (f.covered() || rings && ad != null) ? f.closeMark() : null;
             Finder.Hit under = behind == null || close != null || ad != null || ring != null || next != null || shadeBacks >= 4
                     ? null : first(f.filter(all, behind));
             if (under != null && f.shaded(under)) {
@@ -552,10 +649,10 @@ final class Engine extends Thread {
                 s.pressBack();
             } else if (ring != null) {
                 ringTaps++;
-                line("有弹窗，点圆圈里的叉");
-                tapAt(ring[0], ring[1], "圆圈叉");
+                line("有广告弹窗，点叉号关掉");
+                tapAt(ring[0], ring[1], "叉号");
             } else if (ad != null) {
-                line("有广告弹窗（「" + ad.label + "」），按返回关掉");
+                line("有广告弹窗（「" + ad.label + "」），没找到叉号，按返回关掉");
                 if (++adBacks == 3) evidence("popup", "按了两次返回还关不掉这个弹窗");
                 s.pressBack();
             } else {
@@ -725,6 +822,8 @@ final class Engine extends Thread {
         long takenTime = 0;
         int score = -1, lost = 0, aligned = 0, expands = 0, ups = 0, belows = 0, idle = 0;
         boolean below = false, extra = false, reopened = false, saved = false;
+        String look = "up";                              // where the score is looked for: at the start it is further down
+        long veil = 0;
         for (int round = 0; round < 90; round++) {
             check();
             List<Finder.Hit> all = f.all();
@@ -737,6 +836,15 @@ final class Engine extends Thread {
                 pause(800);
                 continue;
             }
+            int cover = guard(all);
+            if (cover == 1) continue;
+            if (cover == 2 && (veil == 0 || System.currentTimeMillis() - veil < 30000)) {
+                if (veil == 0) veil = System.currentTimeMillis();
+                round--;
+                pause(400);
+                continue;
+            }
+            veil = 0;
             if (f.filter(all, title).isEmpty()) {
                 if (++lost > 8) break;
                 line("不在「" + title.show() + "」，回去");
@@ -766,14 +874,15 @@ final class Engine extends Thread {
                 continue;
             }
             // the score just under the title: then it, the chests and nine rows are on one screen
-            if (label == null && !below && ups < 6) {
+            if (label == null && !below && ups < 8) {
                 ups++;
                 aligned = 0;
-                swipe("down");
+                if (!swipe(look)) look = look.equals("up") ? "down" : "up";     // the end of the page: the other way
                 continue;
             }
             if (label != null) {
                 ups = 0;
+                look = "down";              // from now on the score can only have been scrolled off the top
                 if (!below && aligned < 2 && label.cy() > h * 0.2f) {
                     aligned++;
                     int d = Math.min(label.cy() - (int) (h * 0.155f), (int) (h * 0.5f));
@@ -845,13 +954,21 @@ final class Engine extends Thread {
                     }
                 }
             }
+            if (waiting) {                  // the list is about to change: no tap until it has
+                pause(300);
+                continue;
+            }
             if (!gifts.isEmpty()) {
                 idle = 0;
+                long firstTap = 0;
                 taken.clear();
                 takenAt.clear();
                 gifts.sort((a, b) -> b.cy() - a.cy());      // from the bottom up: only rows below a taken one move
                 for (Finder.Hit g : gifts) {
+                    // the first 领取 refreshes the list after a second or more: be done by then
+                    if (firstTap > 0 && System.currentTimeMillis() - firstTap > 1100) break;
                     if (!unmoved(page, g)) break;
+                    if (firstTap == 0) firstTap = System.currentTimeMillis();
                     tapHit(g, g.cx(), g.cy());
                     taken.add(page);
                     takenAt.add(g);
@@ -859,10 +976,6 @@ final class Engine extends Thread {
                     pause(200);
                 }
                 pause(500);
-                continue;
-            }
-            if (waiting) {
-                pause(300);
                 continue;
             }
 
@@ -1241,7 +1354,9 @@ final class Engine extends Thread {
         long start = System.currentTimeMillis(), end = start + timeout;
         Set<String> prev = null;
         long prevAt = 0;
-        boolean bannerTried = false;
+        boolean bannerTried = false, stripTried = false;
+        // timeout 0 only asks about the page as it was just read
+        boolean guarded = ocr && timeout > 0 && (st == null || st.optBoolean("guard", true));
         while (true) {
             check();
             List<Finder.Hit> all = f.all();
@@ -1254,6 +1369,13 @@ final class Engine extends Thread {
                 Set<String> words = see(all);
                 hit = test.apply(all);
                 if (hit != null) return hit;
+                int over = guarded ? guard(all) : 0;
+                if (over != 0) {
+                    prev = null;
+                    end = Math.max(end, System.currentTimeMillis() + (over == 1 ? 6000 : 3000));
+                    pause(over == 1 ? 200 : 400);
+                    continue;
+                }
                 long now = System.currentTimeMillis();
                 if (!patient && !last) {
                     if (settledActions == s.actions && now - settledAt < 3000) last = true;   // already known to be finished
@@ -1275,9 +1397,35 @@ final class Engine extends Thread {
                 end = Math.max(end, System.currentTimeMillis() + 1500);
                 continue;
             }
+            if (last && ocr && !stripTried && timeout >= 4000 && underStrip(all)) {
+                stripTried = true;        // it may be under our own strip: take that away and read once more
+                s.overlay.visible(false);
+                try {
+                    pause(250);
+                    f.forgetPicture();
+                    all = f.ocrHits(0);
+                    hit = test.apply(all);
+                } finally {
+                    s.overlay.visible(true);
+                }
+                if (hit != null) {
+                    line("要找的内容被悬浮条挡住了，挪开后找到");
+                    return hit;
+                }
+            }
             if (last) return null;
             pause(250);
         }
+    }
+
+    /** Whether the page reaches under the strip with 停止 (a page as wide as the screen, like QQ浏览器). */
+    private boolean underStrip(List<Finder.Hit> all) {
+        Rect strip = s.overlay.rect();
+        if (strip == null) return false;
+        for (Finder.Hit h : all) {
+            if ("ocr".equals(h.pkg) && h.r.right > strip.left && h.cy() > s.screen().height() * 0.1f) return true;
+        }
+        return false;
     }
 
     /** Remembers the words on screen, and which ones were there before the last tap/swipe/back. */

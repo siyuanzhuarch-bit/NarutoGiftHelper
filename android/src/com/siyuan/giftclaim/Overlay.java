@@ -17,6 +17,10 @@ final class Overlay {
     private final WindowManager wm;
     private LinearLayout view;
     private TextView label;
+    /** The screen stays on during a run: waiting for a slow page is no touch. */
+    private static final int FLAGS = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+
     private WindowManager.LayoutParams lp;
     private volatile android.graphics.Rect where;
 
@@ -48,7 +52,7 @@ final class Overlay {
             lp = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    FLAGS,
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
             lp.x = Ui.dp(service, 6);
@@ -84,10 +88,20 @@ final class Overlay {
         where = new android.graphics.Rect(at[0] - pad, at[1] - pad, at[0] + view.getWidth() + pad, at[1] + view.getHeight() + pad);
     }
 
+    /** Takes the strip out of the picture for a moment, to read what is under it. */
+    void visible(boolean on) {
+        service.main.post(() -> {
+            if (view == null) return;
+            view.setVisibility(on ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
+            if (on) measure();
+            else where = null;
+        });
+    }
+
     /** true while a gesture is sent: touches go to the app below. */
     void passThrough(boolean through) {
         if (view == null || lp == null) return;
-        int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+        int flags = FLAGS;
         if (through) flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         if (lp.flags == flags) return;
         lp.flags = flags;

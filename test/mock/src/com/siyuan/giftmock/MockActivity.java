@@ -30,7 +30,8 @@ public class MockActivity extends Activity {
         else if ("guide".equals(page)) guide();
         else if ("late".equals(page)) late();
         else if ("station".equals(page)) station();
-        else if ("role".equals(page) || "role7".equals(page)) role("role7".equals(page));
+        else if ("role".equals(page) || "lost".equals(page)) role("lost".equals(page));
+        else if ("flaky".equals(page)) flaky();
         else if ("cover".equals(page)) cover();
         else if ("tasks".equals(page)) tasks();
         else if ("detail".equals(page)) detail();
@@ -231,44 +232,37 @@ public class MockActivity extends Activity {
     private void station() { setContentView(station = new StationView(this)); }
 
     /**
-     * 掌上道聚城, 礼包中心. Days 1-6 (12-25, 12-26): 一键领取, a spinner without text for 6 s, 确认角色 whose 领取 only
-     * works after 2 s, then the result. Day 7 (12-27): 一键领取 does nothing, only 签到 on the day itself claims.
+     * 掌上道聚城, 礼包中心 (12-25 to 12-28): 一键领取 puts a grey layer without any text over the page for 12 s; a tap on
+     * it cancels. Then 确认角色 whose 领取 only works after 2 s, then the result. Variant: the first 一键领取 is lost.
      */
-    private void role(boolean day7) {
-        String id = day7 ? "day7-" : "role-";
+    private void role(boolean lost) {
+        String id = lost ? "lost-" : "role-";
         android.widget.FrameLayout f = new android.widget.FrameLayout(this);
         LinearLayout p = column();
         for (String t : new String[]{"火影忍者手游", "福利礼包", "聚豆礼包"}) p.addView(label(t));
         LinearLayout row = new LinearLayout(this);
-        row.addView(label(day7 ? "1个免费礼包可一键领取" : "2个免费礼包可一键领取"));
+        TextView count = label("4个免费礼包可一键领取");
+        row.addView(count);
         p.addView(row);
         p.addView(label("7日签到礼包"));
         p.addView(new View(this), new LinearLayout.LayoutParams(10, dp(260)));
-        Button[] sign = {null};
-        Runnable result = () -> {
-            LinearLayout busy = column();
-            busy.setClickable(true);
-            busy.addView(label("领取中"));
-            f.addView(busy);
-            f.postDelayed(() -> {
-                f.removeView(busy);
-                sign[0].setText("已签到");
-                sign[0].setEnabled(false);
-                LinearLayout box = column();
-                box.setClickable(true);
-                box.addView(label("恭喜您领取了1个礼包"));
-                box.addView(button("确认", () -> {
-                    mark(id + "confirmed");
-                    f.removeView(box);
-                }));
-                box.addView(button("进入游戏", () -> mark(id + "game")));
-                f.addView(box);
-            }, 2500);
-        };
+        Button sign = button("签到", () -> mark(id + "sign"));
+        int[] taps = {0};
         row.addView(button("一键领取", () -> {
             mark(id + "oneclick");
-            if (day7) return;
+            if (lost && taps[0]++ == 0) return;
+            View grey = new View(this);
+            grey.setBackgroundColor(0x90000000);
+            boolean[] off = {false};
+            grey.setOnClickListener(v -> {
+                mark(id + "cancelled");
+                off[0] = true;
+                f.removeView(grey);
+            });
+            f.addView(grey);
             f.postDelayed(() -> {
+                if (off[0]) return;
+                f.removeView(grey);
                 LinearLayout box = column();
                 box.setClickable(true);
                 box.setGravity(android.view.Gravity.BOTTOM);
@@ -279,20 +273,43 @@ public class MockActivity extends Activity {
                     mark(ready[0] ? id + "claimed" : id + "grey");
                     if (!ready[0]) return;
                     f.removeView(box);
-                    result.run();
+                    LinearLayout busy = column();
+                    busy.setClickable(true);
+                    busy.addView(label("领取中"));
+                    f.addView(busy);
+                    f.postDelayed(() -> {
+                        f.removeView(busy);
+                        count.setText("1个免费礼包可一键领取");
+                        sign.setText("已签到");
+                        LinearLayout done = column();
+                        done.setClickable(true);
+                        done.addView(label("恭喜您领取了3个礼包"));
+                        done.addView(button("确认", () -> {
+                            mark(id + "confirmed");
+                            f.removeView(done);
+                        }));
+                        done.addView(button("进入游戏", () -> mark(id + "game")));
+                        f.addView(done);
+                    }, 2500);
                 }));
                 f.addView(box);
-            }, 6000);
+            }, 12000);
         }));
-        sign[0] = button("签到", () -> {
-            mark(id + "sign");
-            result.run();
-        });
-        p.addView(sign[0]);
+        p.addView(sign);
         p.addView(label("高招S回流礼包"));
         p.addView(button("立即领取", () -> mark(id + "return")));
         f.addView(p);
         setContentView(f);
+    }
+
+    private static int flakyRuns;
+
+    /** Works only the second time it is opened. */
+    private void flaky() {
+        LinearLayout l = column();
+        for (String t : new String[]{"不稳定的页面", "第一行", "第二行", "第三行", "第四行"}) l.addView(label(t));
+        if (flakyRuns++ > 0) l.addView(label("这次加载出来了"));
+        setContentView(l);
     }
 
     /** 掌上道聚城 12-27: a picture ad without words we know lies over the shaded page; only Back closes it. */
@@ -332,7 +349,7 @@ public class MockActivity extends Activity {
         l.addView(button("看广告页", () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", "ads"))));
         l.addView(button("看引导页", () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", "guide"))));
         LinearLayout pages = new LinearLayout(this);
-        String[][] more = {{"看慢首页", "late"}, {"看福利站", "station"}, {"看掌聚", "role"}, {"看第七天", "role7"}, {"看大图", "cover"}};
+        String[][] more = {{"看慢首页", "late"}, {"看福利站", "station"}, {"看掌聚", "role"}, {"看点丢", "lost"}, {"看大图", "cover"}, {"看不稳定", "flaky"}};
         for (String[] m : more) {
             pages.addView(button(m[0], () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", m[1]))));
         }

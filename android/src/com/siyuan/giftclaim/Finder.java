@@ -126,26 +126,40 @@ final class Finder {
     private int[] picture;
     private int pictureW, pictureH;
 
-    /** Where the round close button of a popup is in the picture last read, or null. */
-    int[] closeRing() { return picture == null ? null : CloseRing.find(picture, pictureW, pictureH); }
+    /** The × of a popup, or the visible part of a cut-off close ring; null when there is none. */
+    int[] closeMark() {
+        if (picture == null) return null;
+        int[] x = CloseX.find(picture, pictureW, pictureH);
+        return x != null ? x : CloseRing.find(picture, pictureW, pictureH);
+    }
 
     /**
-     * Whether the picture last read is covered by a grey layer with nothing bright on it: a popup whose content
-     * has not loaded yet (掌上道聚城 12-24: the brightest 2% were 77 of 255; every normal page and popup is above 240).
+     * Whether something lies over the page: the foot of the page is shaded. Measured on 40 pictures of the four
+     * apps (12-23 to 12-28): 77-127 of 255 under an ad, a dialog or a loading layer, 185-255 on an open page.
      */
-    boolean dimmed() {
-        if (picture == null) return false;
+    boolean covered() {
+        return picture != null && (bright(0.32f, 0.93f, 0.68f, 0.985f, 150) < 0.2f || bright(0.32f, 0.86f, 0.68f, 0.92f, 150) < 0.2f);
+    }
+
+    /**
+     * Covered with nothing bright on the layer: the page is loading, or a popup has not shown its picture yet.
+     * Only the middle counts, a phone app on a landscape tablet has bright edges beside it (掌上道聚城 12-28).
+     */
+    boolean dimmed() { return covered() && bright(0.32f, 0.07f, 0.68f, 0.93f, 150) < 0.02f; }
+
+    /** Share of the area (in parts of the screen) at least this bright. */
+    private float bright(float x0, float y0, float x1, float y1, int least) {
         Rect strip = service.overlay == null ? null : service.overlay.rect();
-        int n = 0, bright = 0;
-        for (int y = pictureH * 7 / 100; y < pictureH * 93 / 100; y += 8) {
-            for (int x = 0; x < pictureW; x += 8) {
+        int n = 0, k = 0;
+        for (int y = (int) (pictureH * y0); y < pictureH * y1; y += 6) {
+            for (int x = (int) (pictureW * x0); x < pictureW * x1; x += 6) {
                 if (strip != null && strip.contains(x, y)) continue;
                 int c = picture[y * pictureW + x];
                 n++;
-                if (((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10 >= 130) bright++;
+                if (((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10 >= least) k++;
             }
         }
-        return n > 0 && bright * 100 < n * 2;
+        return n == 0 ? 1 : k / (float) n;
     }
 
     /**

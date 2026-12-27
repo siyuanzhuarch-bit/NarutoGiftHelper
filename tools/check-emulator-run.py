@@ -89,12 +89,17 @@ if runs:
     ro = r1.get("role", {})
     print("   role:", ro.get("status"), ro.get("notes"), ro.get("error"))
     need(ro.get("status") == "OK" and "一键领取成功" in ro.get("notes", []) and marks.count("role-claimed") == 1
-         and marks.count("role-oneclick") == 1 and "role-sign" not in marks, "一键领取: waited behind the spinner, 领取 until it worked, result read")
-    d7 = r1.get("role7", {})
-    print("   role7:", d7.get("status"), d7.get("notes"), d7.get("error"))
-    need(d7.get("status") == "OK" and "7日签到礼包成功" in d7.get("notes", []) and marks.count("day7-sign") == 1, "day 7: 一键领取 is dead, 签到 tapped instead")
-    need("role-confirmed" in marks and "day7-confirmed" in marks and not {"role-game", "day7-game", "role-return", "day7-return"} & set(marks),
-         "result closed with 确认, never 进入游戏, 回流礼包 left alone")
+         and marks.count("role-oneclick") == 1, "一键领取: grey loading layer waited for 12 s, 领取 until it worked, result read")
+    lo = r1.get("lost", {})
+    print("   lost:", lo.get("status"), lo.get("notes"), lo.get("error"))
+    need(lo.get("status") == "OK" and marks.count("lost-oneclick") == 2 and marks.count("lost-claimed") == 1, "一键领取 without any effect is tapped again")
+    need("role-confirmed" in marks and "lost-confirmed" in marks and not [m for m in marks if re.match(r"(role|lost)-(cancelled|sign|game|return)$", m)],
+         "loading never interrupted, 签到 never tapped, result closed with 确认")
+    fl = r1.get("flaky", {})
+    print("   flaky:", fl.get("status"), fl.get("notes"), fl.get("error"))
+    need(fl.get("status") == "OK" and "自动补跑了一次" in fl.get("notes", []), "a platform that did not work out is run once more")
+    need(marks.count("st-ad-shown") == 1 and marks.count("st-ad-closed") == 1 and "st-ad-clicked" not in marks,
+         "福利站: the ad that came up in between was closed with its ×")
     co = r1.get("cover", {})
     print("   cover:", co.get("status"), co.get("notes"), co.get("error"))
     need(co.get("status") == "OK" and marks.count("cover-grey-back") == 1 and not {"cover-ad-opened", "cover-back"} & set(marks), "picture ad without a close button: one Back")

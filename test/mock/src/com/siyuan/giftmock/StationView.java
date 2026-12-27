@@ -16,8 +16,12 @@ import java.util.List;
  * picture. It misbehaves like the real one: the list is refreshed late after a claim or a visit and rows move under
  * the finger, a tap right after scrolling only stops the list, 金币助手 does not open from the list (Android 11+: the
  * second tap does; Android 14: never, only the icon on 首页), the sign-in window comes late, a tab tapped too soon is lost.
+ * An ad with a × lies over everything once (12-28): on 首页, or in the middle of the claims (Android 11). Back closes the
+ * whole program then too.
  */
 final class StationView extends View {
+    /** The daily tasks start below the screen (12-28). */
+    private static final int DOWN = 640;
     private static final int GO = 0, TAKE = 1, NOT = 2, TAKEN = 3;
     private static final String[] NAME = {"今日签到", "今日浏览1个帖子", "今日进行3次点赞", "今日到访村口", "今日查看金币助手",
             "今日查看卷轴战绩", "今日查看活动日历", "今日查看壁纸站", "今日查看忍者站", "今日访问1次他人主页", "今日决斗场胜利1次", "绑定手机号"};
@@ -28,7 +32,7 @@ final class StationView extends View {
     private final List<Integer> opened = new ArrayList<>();
     private String page = "首页", back = "首页", dialog = "";
     private long tabAt, dragEnd, claimAt;
-    private boolean expanded, signAsked;
+    private boolean expanded, signAsked, ad, adShown;
     private float scroll, downX, downY, lastY;
     private boolean moved;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -62,7 +66,7 @@ final class StationView extends View {
         return expanded ? out : out.subList(0, 5);
     }
 
-    private float limit() { return Math.max(0, 978 + rows().size() * 109 + 150 - 1388); }
+    private float limit() { return Math.max(0, DOWN + 978 + rows().size() * 109 + 150 - 1388); }
 
     // ---------------------------------------------------------------- drawing
     private void text(Canvas c, String s, float x, float y, float size, int color, boolean centre) {
@@ -110,7 +114,30 @@ final class StationView extends View {
                 button(c, "确认", 1360, 873);
             } else if (dialog.startsWith("got")) button(c, "我知道了", 1200, 988);
         }
+        if (ad) {
+            box(c, -3000, 0, 6000, 1504, 0x99000000);
+            box(c, 780, 257, 1620, 1237, 0xffa02020);
+            text(c, "跑起来吧鸣人", 1200, 836, 110, 0xfffff0c0, true);
+            box(c, 1025, 1010, 1370, 1105, 0xffffd040);
+            text(c, "立即前往", 1199, 1061, 48, 0xff5a2a00, true);
+            paint.setColor(0xff15120c);
+            c.drawCircle(1199, 1330, 38, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(5);
+            paint.setColor(0xfffff0c8);
+            c.drawCircle(1199, 1330, 37, paint);
+            c.drawLine(1183, 1314, 1215, 1346, paint);
+            c.drawLine(1215, 1314, 1183, 1346, paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
         c.restore();
+    }
+
+    private void showAd() {
+        if (adShown) return;
+        adShown = ad = true;
+        mark("st-ad-shown");
+        invalidate();
     }
 
     private void button(Canvas c, String s, float x, float y) {
@@ -125,15 +152,15 @@ final class StationView extends View {
         text(c, "每日签到", 849, 301, 32, 0xff222222, true);
         if (shown[0] == GO) button(c, "一键签到", 1200, 524);
         else text(c, "今日已签", 1200, 524, 36, 0xff777777, true);
-        text(c, "活跃任务", 875, 688, 42, 0xff111111, true);
-        text(c, "活跃度", 837, 778, 33, 0xff222222, true);
-        text(c, "" + scoreShown, 837, 822, 31, 0xffc9413a, true);
+        text(c, "活跃任务", 875, DOWN + 688, 42, 0xff111111, true);
+        text(c, "活跃度", 837, DOWN + 778, 33, 0xff222222, true);
+        text(c, "" + scoreShown, 837, DOWN + 822, 31, 0xffc9413a, true);
         int[] cx = {1131, 1368, 1546}, need = {40, 60, 100};
         for (int i = 0; i < 3; i++) {
-            box(c, cx[i] - 55, 742, cx[i] + 55, 852, opened.contains(need[i]) ? 0xff9e9e9e : 0xff5d4037);
-            text(c, "" + need[i], cx[i], 885, 32, 0xff111111, true);
+            box(c, cx[i] - 55, DOWN + 742, cx[i] + 55, DOWN + 852, opened.contains(need[i]) ? 0xff9e9e9e : 0xff5d4037);
+            text(c, "" + need[i], cx[i], DOWN + 885, 32, 0xff111111, true);
         }
-        float y = 978;
+        float y = DOWN + 978;
         for (int i : rows()) {
             box(c, 763, y - 45, 1638, y + 45, 0xfff8f7f5);
             text(c, NAME[i], 785, y, 35, 0xff222222, false);
@@ -199,6 +226,13 @@ final class StationView extends View {
 
     private void tap(float x, float y) {
         invalidate();
+        if (ad) {
+            if (near(x, y, 1199, 1330, 42, 42)) {
+                ad = false;
+                mark("st-ad-closed");
+            } else if (near(x, y, 1200, 747, 420, 490)) mark("st-ad-clicked");
+            return;
+        }
         if (!dialog.isEmpty()) {
             dialogTap(x, y);
             return;
@@ -226,17 +260,17 @@ final class StationView extends View {
         if (state[0] == GO && near(x, y, 1200, 524, 110, 38)) dialog = "sign";
         int[] cx = {1131, 1368, 1546}, need = {40, 60, 100};
         for (int i = 0; i < 3; i++) {
-            if (near(x, y, cx[i], 797, 55, 55) && score >= need[i] && !opened.contains(need[i])) {
+            if (near(x, y, cx[i], DOWN + 797, 55, 55) && score >= need[i] && !opened.contains(need[i])) {
                 dialog = (need[i] == 60 ? "got" : "ask") + need[i];
             }
         }
         List<Integer> rows = rows();
-        int n = Math.round((y - 978) / 109);
-        if (n == rows.size() && near(x, y, 1200, 978 + n * 109 + 40, 120, 40)) {
+        int n = Math.round((y - DOWN - 978) / 109);
+        if (n == rows.size() && near(x, y, 1200, DOWN + 978 + n * 109 + 40, 120, 40)) {
             expanded = !expanded;
             mark(expanded ? "st-expand" : "st-collapse");
         }
-        if (n < 0 || n >= rows.size() || !near(x, y, 1547, 978 + n * 109, 70, 30)) return;
+        if (n < 0 || n >= rows.size() || !near(x, y, 1547, DOWN + 978 + n * 109, 70, 30)) return;
         int i = rows.get(n);
         if (shown[i] == TAKE) {
             mark("st-claim" + i);
@@ -245,6 +279,7 @@ final class StationView extends View {
             state[i] = TAKEN;
             score += PLUS[i];
             refreshIn(1800);
+            if (android.os.Build.VERSION.SDK_INT < 34 && score >= 50) postDelayed(this::showAd, 700);
         } else if (shown[i] == GO) {
             mark("st-open" + i);
             if (i == 4) {
@@ -273,6 +308,7 @@ final class StationView extends View {
     private void tab(String t) {
         tabAt = SystemClock.uptimeMillis();
         page = t;
+        if (t.equals("首页")) postDelayed(this::showAd, 1200);
         if (t.equals("村口")) visited(3);
         if (t.equals("卷轴")) visited(5);
         if (t.equals("福利站")) arrived();
@@ -317,7 +353,7 @@ final class StationView extends View {
 
     /** False when Back would close the mini program. */
     boolean back() {
-        if (!page.equals("sub") && !page.equals("帖子")) return false;
+        if (ad || !page.equals("sub") && !page.equals("帖子")) return false;
         page = back;
         if (page.equals("福利站")) arrived();
         invalidate();

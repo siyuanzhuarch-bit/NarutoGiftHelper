@@ -1,6 +1,6 @@
 {
  "version": 999,
- "minApp": 13,
+ "minApp": 14,
  "updated": "test",
  "note": "emulator test rules for the mock app",
  "platforms": [
@@ -244,7 +244,8 @@
      "exact": true,
      "timeout": 3000
     }
-   ]
+   ],
+   "retry": false
   },
   {
    "id": "banner",
@@ -586,7 +587,7 @@
   {
    "id": "role",
    "name": "确认角色测试",
-   "maxSeconds": 120,
+   "maxSeconds": 150,
    "steps": [
     {
      "op": "launch",
@@ -613,9 +614,9 @@
    "appendAt": "福利礼包"
   },
   {
-   "id": "role7",
-   "name": "第七天测试",
-   "maxSeconds": 120,
+   "id": "lost",
+   "name": "点丢测试",
+   "maxSeconds": 150,
    "steps": [
     {
      "op": "launch",
@@ -633,13 +634,58 @@
     },
     {
      "op": "tap",
-     "t": "看第七天",
+     "t": "看点丢",
      "exact": true,
      "after": 1500
     }
    ],
    "appendFrom": "djc",
    "appendAt": "福利礼包"
+  },
+  {
+   "id": "flaky",
+   "name": "补跑测试",
+   "maxSeconds": 60,
+   "steps": [
+    {
+     "op": "launch",
+     "app": "礼包测试",
+     "packages": [
+      "com.siyuan.giftmock"
+     ],
+     "wait": 500
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3
+    },
+    {
+     "op": "tap",
+     "t": "看不稳定",
+     "exact": true,
+     "after": 1000
+    },
+    {
+     "op": "if",
+     "exists": "这次加载出来了",
+     "timeout": 5000,
+     "then": [
+      {
+       "op": "note",
+       "msg": "第二次成功"
+      }
+     ],
+     "else": [
+      {
+       "op": "note",
+       "msg": "没加载出来",
+       "level": "warn"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "cover",
