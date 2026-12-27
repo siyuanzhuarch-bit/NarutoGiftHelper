@@ -195,6 +195,15 @@ final class Finder {
         /** The same for the row of tabs whose label is at y; the system's own bar below it is left out. */
         double tabs(Look o, int y) { return same(o, y - height * 6 / 100, y + height * 15 / 1000); }
 
+        /** Whether the row of tabs at this height is dark all over: a grey layer lies on it, or it is another page. */
+        boolean veiled(int y) {
+            int n = 0, k = 0;
+            for (int r = Math.max(0, y - height * 6 / 100) / 8; r <= (y + height * 15 / 1000) / 8; r++) {
+                for (int x = cols * 32 / 100; x < cols * 68 / 100; x++, n++) if (dark.get(r * cols + x)) k++;
+            }
+            return n > 0 && k > n * 0.85;
+        }
+
         /**
          * Whether the list row of this button still shows the same text at the same place (left of the button).
          * Measured on 福利站 (12-26): two different rows at most 0.55.

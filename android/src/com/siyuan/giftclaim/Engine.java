@@ -1114,6 +1114,16 @@ final class Engine extends Thread {
             now = f.look();
             onTab = now != null && now.tabs(before, tab.cy()) >= 0.5;
         }
+        if (!onTab) {
+            // an ad came up at this very moment (忍者站 leads to 首页, where ads wait): Back would close the whole
+            // mini program, so let the next round read the page and close the ad
+            pause(120);
+            now = f.look();
+            if (now != null && now.veiled(tab.cy())) {
+                line("页面被盖住了，先不按返回");
+                return 0;
+            }
+        }
         leavePage(onTab, tab);
         boolean retried = false;
         end = System.currentTimeMillis() + 3500;
