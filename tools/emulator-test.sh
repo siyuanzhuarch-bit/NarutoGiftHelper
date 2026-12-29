@@ -18,6 +18,7 @@ sleep 20
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 adb install -r -t "$apk" || exit 1
 adb install -r -t "$mock" || exit 1
+adb install -r -t "$(dirname "$mock")/GiftHome.apk" || exit 1
 adb shell pm grant com.siyuan.giftmock android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put secure enabled_accessibility_services "$svc"
@@ -48,6 +49,9 @@ echo "after emulator key: $(vol)"
 adb shell input keyevent KEYCODE_VOLUME_DOWN; sleep 2
 echo "after shell keyevent: $(vol)"
 
+# a desktop of our own, with pages and a folder like the tablet's
+adb shell cmd package set-home-activity com.siyuan.gifthome/com.siyuan.gifthome.HomeActivity
+adb shell input keyevent KEYCODE_HOME; sleep 4
 adb logcat -c
 echo "== run 1: mock + missing"
 adb shell am start -n $pkg/.StartActivity

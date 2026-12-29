@@ -842,6 +842,52 @@
    ]
   },
   {
+   "id": "desk",
+   "name": "桌面测试",
+   "steps": [
+    {
+     "op": "desktop",
+     "folder": "文件夹",
+     "icon": "火影忍者手游情报社",
+     "pages": 4,
+     "fail": "桌面上没找到"
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3
+    },
+    {
+     "op": "note",
+     "msg": "从桌面打开了"
+    }
+   ]
+  },
+  {
+   "id": "desk2",
+   "name": "桌面翻页测试",
+   "steps": [
+    {
+     "op": "desktop",
+     "folder": "文件夹",
+     "icon": "火影忍者手游情报社",
+     "pages": 4,
+     "fail": "桌面上没找到"
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3
+    },
+    {
+     "op": "note",
+     "msg": "从桌面打开了"
+    }
+   ]
+  },
+  {
    "id": "slow",
    "name": "停止测试",
    "enabled": false,

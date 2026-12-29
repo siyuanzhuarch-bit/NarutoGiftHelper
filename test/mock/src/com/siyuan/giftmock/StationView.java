@@ -66,7 +66,18 @@ final class StationView extends View {
         return expanded ? out : out.subList(0, 5);
     }
 
-    private float limit() { return Math.max(0, DOWN + 978 + rows().size() * 109 + 150 - 1388); }
+    private float limit() { return Math.max(0, DOWN + 978 + rows().size() * 109 + 1650 - 1388); }     // other offers follow below the list
+
+    private final android.widget.OverScroller roll = new android.widget.OverScroller(getContext());
+    private android.view.VelocityTracker speed;
+
+    /** A page rolls on after a quick swipe, as the real one does (12-30: 活跃度 was thrown off the top). */
+    @Override
+    public void computeScroll() {
+        if (!roll.computeScrollOffset()) return;
+        scroll = Math.max(0, Math.min(limit(), roll.getCurrY()));
+        postInvalidateOnAnimation();
+    }
 
     // ---------------------------------------------------------------- drawing
     private void text(Canvas c, String s, float x, float y, float size, int color, boolean centre) {
@@ -197,8 +208,11 @@ final class StationView extends View {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         float x = (e.getX() - left()) / k(), y = e.getY() / k();
+        if (e.getAction() == MotionEvent.ACTION_DOWN) speed = android.view.VelocityTracker.obtain();
+        if (speed != null) speed.addMovement(e);
         switch (e.getAction()) {
             case MotionEvent.ACTION_DOWN:
+                roll.forceFinished(true);
                 downX = x;
                 downY = lastY = y;
                 moved = false;
@@ -212,7 +226,17 @@ final class StationView extends View {
                 lastY = y;
                 break;
             case MotionEvent.ACTION_UP:
-                if (moved) dragEnd = SystemClock.uptimeMillis();
+                if (moved) {
+                    dragEnd = SystemClock.uptimeMillis();
+                    mark("st-drag");
+                    speed.computeCurrentVelocity(1000);
+                    int v = (int) (-speed.getYVelocity() / k());
+                    if (Math.abs(v) > 150 && page.equals("福利站") && dialog.isEmpty()) {
+                        mark("st-fling");
+                        roll.fling(0, (int) scroll, 0, v, 0, 0, 0, (int) limit());
+                        postInvalidateOnAnimation();
+                    }
+                }
                 else if (SystemClock.uptimeMillis() - dragEnd > 400) tap(x, y);
                 break;
             default:

@@ -183,6 +183,20 @@ public class GiftService extends AccessibilityService {
         return swipeKeepingPage(x1, y1, x2, y2, ms);
     }
 
+    /**
+     * Drags the page and holds the finger still before letting go, so that it stops where it was put. A plain swipe
+     * leaves the page rolling on: on 12-30 活跃度 was thrown off the top eight times in a row.
+     */
+    boolean drag(int x1, int y1, int x2, int y2, long ms) {
+        acted(true);
+        Path p = new Path();
+        p.moveTo(x1, y1);
+        p.lineTo(x2, y2);
+        boolean ok = gesture(p, ms, true);
+        actionAt = System.currentTimeMillis();
+        return ok;
+    }
+
     /** A swipe that is not meant for the page below (it moves a message banner away). */
     boolean swipeKeepingPage(int x1, int y1, int x2, int y2, long ms) {
         Path p = new Path();
@@ -192,7 +206,9 @@ public class GiftService extends AccessibilityService {
     }
 
     /** Runs one gesture and waits for it; the overlay lets touches through meanwhile. */
-    private boolean gesture(Path path, long ms) {
+    private boolean gesture(Path path, long ms) { return gesture(path, ms, false); }
+
+    private boolean gesture(Path path, long ms, boolean hold) {
         CountDownLatch done = new CountDownLatch(1);
         AtomicBoolean ok = new AtomicBoolean(false);
         // The strip must really be touch-through before the finger comes down: the window manager applies
@@ -200,11 +216,24 @@ public class GiftService extends AccessibilityService {
         // 去完成 at 2440,725 right under it).
         main.post(() -> { if (overlay != null) overlay.passThrough(true); });
         main.postDelayed(() -> {
-            GestureDescription g = new GestureDescription.Builder()
-                    .addStroke(new GestureDescription.StrokeDescription(path, 0, ms)).build();
+            GestureDescription.StrokeDescription move = new GestureDescription.StrokeDescription(path, 0, ms, hold);
+            GestureDescription g = new GestureDescription.Builder().addStroke(move).build();
             boolean sent = dispatchGesture(g, new GestureResultCallback() {
+                private boolean held = !hold;
+
                 @Override
                 public void onCompleted(GestureDescription d) {
+                    if (!held) {
+                        held = true;
+                        float[] end = new float[2];
+                        new android.graphics.PathMeasure(path, false).getPosTan(Float.MAX_VALUE, end, null);
+                        Path still = new Path();
+                        still.moveTo(end[0], end[1]);
+                        still.lineTo(end[0] + 1, end[1]);
+                        GestureDescription rest = new GestureDescription.Builder()
+                                .addStroke(move.continueStroke(still, 0, 250, false)).build();
+                        if (dispatchGesture(rest, this, null)) return;
+                    }
                     ok.set(true);
                     finish();
                 }

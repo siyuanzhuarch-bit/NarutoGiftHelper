@@ -33,7 +33,7 @@ App 每天自动拉取 main 上的规则；`version` 更大、且 `minApp` ≤ A
 | op | 必填 | 说明 |
 |---|---|---|
 | `launch` | `app` | 按桌面名字打开 App，找不到再试 `packages`。默认先回桌面、从首页重新打开（`fresh`），然后等 `wait` 毫秒（默认 6000） |
-| `desktop` | `icon` | 回桌面点图标；图标在 `folder`（默认「文件夹」）里也能找到；找不到会左右翻 `pages` 页 |
+| `desktop` | `icon` | 回桌面点图标，先看桌面停着的那一页；图标在 `folder`（默认「文件夹」）里也能找到；这一页没有才回桌面首页，左右翻 `pages` 页 |
 | `tap` | `t` | 点这段字的中心；`dx`/`dy` 按字高的倍数偏移 |
 | `tapRow` | `row`, `btn` | 点和 `row` 在同一行的按钮 `btn`（默认完全匹配），用于「任务名 … 去完成」 |
 | `tapNear` | `anchor` | 点 `anchor` 偏移 `dx`/`dy`（字高倍数）处，给没有字的图片按钮用。`fx`/`fy` 按屏幕高度的比例偏移（比字高稳定）。`sameRowAs` 限定在某段字同一行附近（容差 `rowTol` 倍字高），`pick: "rightmost"` 取最右边那个 |

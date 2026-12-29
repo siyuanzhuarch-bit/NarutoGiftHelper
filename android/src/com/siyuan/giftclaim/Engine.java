@@ -512,25 +512,35 @@ final class Engine extends Thread {
     private boolean desktop(JSONObject st) {
         Finder.Spec icon = new Finder.Spec(st.optString("icon"), true, 0, 1);
         Finder.Spec folder = new Finder.Spec(st.optString("folder", "文件夹"), true, 0, 1);
+        // One press shows the page the desktop was left on, which is most often the right one (12-30). Only when the
+        // icon is not there a second press goes to the main page, and the pages are looked through from it.
+        String from = String.valueOf(f.foreground());
         s.pressHome();
-        pause(1000);
-        s.pressHome();   // a second press goes to the main desktop page on most launchers
-        pause(800);
+        for (int i = 0; i < 8 && from.equals(String.valueOf(f.foreground())); i++) pause(200);
+        pause(400);
         List<String> fg = f.foreground();
         String launcher = fg.isEmpty() ? "" : fg.get(0);
         int pages = st.optInt("pages", 4);
         List<String> moves = new ArrayList<>();
         moves.add("");
+        moves.add("home");
         for (int i = 0; i < pages; i++) moves.add("left");
         for (int i = 0; i < pages * 2; i++) moves.add("right");
         for (String move : moves) {
             check();
-            if (!move.isEmpty()) swipe(move);
+            if (move.equals("home")) {
+                line("这一页没有「" + icon.show() + "」，回桌面首页找");
+                s.pressHome();
+                pause(900);
+            } else if (!move.isEmpty()) {
+                swipe(move);
+            }
             // the label can belong to a closed folder's preview: the tap then only opens the folder,
             // so tap again (now on the real icon) until the launcher is gone
             for (int k = 0; k < 3; k++) {
-                Finder.Hit h = waitFirst(icon, 200, false, null);   // the launcher's own text: there at once or not at all
+                Finder.Hit h = waitFirst(icon, move.isEmpty() ? 800 : 200, false, null);   // the launcher's own text
                 if (h == null) break;
+                h = settle(all -> first(f.filter(all, icon)), h);       // the desktop may still be sliding in
                 tapAt(h.cx(), h.cy(), h.label);
                 if (leftLauncher(launcher, 4000, icon, h)) return true;
                 line("还在桌面（可能只是点开了文件夹），再点一次");
@@ -985,18 +995,17 @@ final class Engine extends Thread {
             // the score just under the title: then it, the chests and nine rows are on one screen
             if (label == null && !below && ups < 8) {
                 ups++;
-                aligned = 0;
-                if (!swipe(look)) look = look.equals("up") ? "down" : "up";     // the end of the page: the other way
+                if (!(look.equals("down") ? dragDown() : swipe(look))) look = look.equals("up") ? "down" : "up";     // the end of the page: the other way
                 continue;
             }
             if (label != null) {
                 ups = 0;
                 look = "down";              // from now on the score can only have been scrolled off the top
-                if (!below && aligned < 2 && label.cy() > h * 0.2f) {
+                if (!below && aligned < 2 && label.cy() > h * 0.23f) {
                     aligned++;
                     int d = Math.min(label.cy() - (int) (h * 0.155f), (int) (h * 0.5f));
                     int x = s.screen().centerX(), y = s.screen().top + (int) (h * 0.8f);
-                    s.swipe(x, y, x, y - d, 600);
+                    s.drag(x, y, x, y - d, 600);
                     line("把活跃度移到顶部，任务列表尽量露全");
                     pause(700);
                     continue;
@@ -1653,6 +1662,17 @@ final class Engine extends Thread {
         doSwipe(dir);
         boolean moved = before.isEmpty() || !before.equals(signature());
         line("滑动 " + dir + (moved ? "" : "（页面没动，到头了）"));
+        return moved;
+    }
+
+    /** Back towards the top by a third of the screen, without rolling on; false when the page did not move. */
+    private boolean dragDown() {
+        String before = signature();
+        Rect sc = s.screen();
+        s.drag(sc.centerX(), sc.top + (int) (sc.height() * 0.4), sc.centerX(), sc.top + (int) (sc.height() * 0.73), 500);
+        pause(300);
+        boolean moved = before.isEmpty() || !before.equals(signature());
+        line("往回拖一点" + (moved ? "" : "（页面没动，到头了）"));
         return moved;
     }
 

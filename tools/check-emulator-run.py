@@ -86,6 +86,17 @@ if runs:
     need(all(any(m.startswith(f"st-chest{c}-") for m in marks) for c in (40, 60, 100)), "all three chests opened")
     need(not [m for m in marks if m.startswith("st-wrong") or m in ("station-exit", "st-collapse")],
          "no wrong 去完成 tapped although the list moved, mini program never closed")
+    log = "\n".join(st.get("log", []))
+    first = log.split("点开就返回")[0]
+    print("   station moves before the first task:", first.count("移到顶部"), "up,", first.count("往回拖") + first.count("滑动 "), "other; flings", marks.count("st-fling"))
+    need(first.count("移到顶部") <= 2 and first.count("往回拖") + first.count("滑动 ") <= 3, "活跃度 put to the top without going up and down (12-30)")
+    for d in ("desk", "desk2"):
+        print(f"   {d}:", r1.get(d, {}).get("status"), r1.get(d, {}).get("notes"), r1.get(d, {}).get("error"))
+        need(r1.get(d, {}).get("status") == "OK", f"{d}: mini program icon found in its folder")
+    home = [m for m in marks if m.startswith("home-")]
+    print("   home:", home)
+    need(home[:2] == ["home-folder", "home-icon"], "desktop left on the right page: only the folder is opened, no page turned (12-30)")
+    need(home[2:] == ["home-main", "home-swipe1", "home-swipe2", "home-folder", "home-icon"], "another page: looked through from the first one")
     ro = r1.get("role", {})
     print("   role:", ro.get("status"), ro.get("notes"), ro.get("error"))
     need(ro.get("status") == "OK" and "一键领取成功" in ro.get("notes", []) and marks.count("role-claimed") == 1
