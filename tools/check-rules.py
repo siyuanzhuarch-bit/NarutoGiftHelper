@@ -20,7 +20,7 @@ KNOWN = {"op", "t", "exact", "region", "timeout", "after", "optional", "fail", "
          "anchor", "sameRowAs", "refExact", "rowTol", "pick", "dx", "dy", "max", "scroll", "guard", "report",
          "dir", "times", "exists", "not", "tab", "tabRegion", "msg", "level", "evidence", "closers", "adCues", "nexts", "behind", "guard", "leave", "ts", "gap", "again", "rows",
          "score", "goal", "expand", "alt", "extra", "reopen",
-         "ring", "patient", "still", "calm", "fx", "fy"}
+         "ring", "sticky", "ask", "patient", "still", "calm", "fx", "fy"}
 TEXT_KEYS = ("t", "row", "anchor", "exists", "sameRowAs", "tab", "btn", "score")
 errors = []
 
@@ -55,6 +55,12 @@ def check_steps(steps, where):
                     re.compile(v[3:])
                 except re.error as e:
                     err(w, f"{k} 的正则写错了：{e}")
+        if "ask" in st:
+            a = st["ask"]
+            if not isinstance(a, dict) or not a.get("exists") or not a.get("msg") or set(a) - {"exists", "exact", "region", "msg", "wait", "fail"}:
+                err(w, "ask 要写 exists 和 msg（可选 exact/region/wait/fail）")
+            elif a["exists"].startswith("re:"):
+                re.compile(a["exists"][3:])
         for k in ("region", "tabRegion"):
             if k in st:
                 r = st[k]

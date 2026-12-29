@@ -95,6 +95,21 @@ if runs:
     need(lo.get("status") == "OK" and marks.count("lost-oneclick") == 2 and marks.count("lost-claimed") == 1, "一键领取 without any effect is tapped again")
     need("role-confirmed" in marks and "lost-confirmed" in marks and not [m for m in marks if re.match(r"(role|lost)-(cancelled|sign|game|return)$", m)],
          "loading never interrupted, 签到 never tapped, result closed with 确认")
+    cs, rf = r1.get("consent", {}), r1.get("refuse", {})
+    print("   consent:", cs.get("status"), cs.get("notes"), cs.get("error"))
+    print("   refuse:", rf.get("status"), rf.get("notes"), rf.get("error"))
+    need(cs.get("status") == "OK" and "一键领取成功" in cs.get("notes", []) and marks.count("consent-oneclick") == 1 and "consent-user" in marks
+         and "consent-confirmed" in marks, "角色绑定授权: waited for the user, then went on and claimed")
+    need(rf.get("status") == "WARN" and any("授权" in n for n in rf.get("notes", [])) and marks.count("refuse-oneclick") == 1,
+         "no consent given: said so, not run again")
+    need(not [m for m in marks if re.match(r"(consent|refuse)-(tapped-by-helper|closed|grey)$", m)], "确认授权 never tapped by the helper, its window left alone")
+    for g in ("games", "reset"):
+        gm = r1.get(g, {})
+        print(f"   {g}:", gm.get("status"), gm.get("notes"), gm.get("error"))
+        need(gm.get("status") == "OK" and "领取成功" in gm.get("notes", []) and marks.count(g + "-right") == 1
+             and not {g + "-agreed", g + "-refused", g + "-ad-clicked"} & set(marks), f"{g}: ended up at 火影忍者 and claimed there")
+    need("games-wrong" not in marks and "games-ad-closed" in marks and "reset-wrong" in marks,
+         "choice made again after the ad; wrong game without an ad: went back and chose again")
     fl = r1.get("flaky", {})
     print("   flaky:", fl.get("status"), fl.get("notes"), fl.get("error"))
     need(fl.get("status") == "OK" and "自动补跑了一次" in fl.get("notes", []), "a platform that did not work out is run once more")
@@ -113,10 +128,7 @@ need(len(runs) >= 2, "run 2 recorded")
 if len(runs) >= 2:
     p = runs[1]["platforms"][0] if runs[1]["platforms"] else {}
     print("   slow:", p.get("status"), runs[1].get("stop"))
-    # The emulator cannot deliver a volume key (the volume itself does not move, idle or not), so this is
-    # reported but not judged here; the tablet's app.log shows every key the service receives during a run.
-    ok = p.get("status") == "STOPPED" and "音量" in runs[1].get("stop", "")
-    print(("  ✅ " if ok else "  ⚠️ ") + "volume-down stop (not judged: emulator cannot simulate the key)")
+    need(p.get("status") == "OK" and not runs[1].get("stop"), "volume-down does not stop a run (12-29)")
 
 print("run 3")
 need(len(runs) >= 3, "run 3 recorded")

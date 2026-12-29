@@ -1,6 +1,6 @@
 {
  "version": 999,
- "minApp": 14,
+ "minApp": 15,
  "updated": "test",
  "note": "emulator test rules for the mock app",
  "platforms": [
@@ -641,6 +641,123 @@
    ],
    "appendFrom": "djc",
    "appendAt": "福利礼包"
+  },
+  {
+   "id": "consent",
+   "name": "授权测试",
+   "maxSeconds": 150,
+   "steps": [
+    {
+     "op": "launch",
+     "app": "礼包测试",
+     "packages": [
+      "com.siyuan.giftmock"
+     ],
+     "wait": 500
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3
+    },
+    {
+     "op": "tap",
+     "t": "看授权",
+     "exact": true,
+     "after": 1500
+    }
+   ],
+   "appendFrom": "djc",
+   "appendAt": "福利礼包"
+  },
+  {
+   "id": "refuse",
+   "name": "不授权测试",
+   "maxSeconds": 150,
+   "steps": [
+    {
+     "op": "launch",
+     "app": "礼包测试",
+     "packages": [
+      "com.siyuan.giftmock"
+     ],
+     "wait": 500
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3
+    },
+    {
+     "op": "tap",
+     "t": "看不授权",
+     "exact": true,
+     "after": 1500
+    }
+   ],
+   "appendFrom": "djc",
+   "appendAt": "福利礼包",
+   "askWait": 15000
+  },
+  {
+   "id": "games",
+   "name": "选游戏测试",
+   "maxSeconds": 150,
+   "steps": [
+    {
+     "op": "launch",
+     "app": "礼包测试",
+     "packages": [
+      "com.siyuan.giftmock"
+     ],
+     "wait": 500
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3
+    },
+    {
+     "op": "tap",
+     "t": "看游戏",
+     "exact": true,
+     "after": 1500
+    }
+   ],
+   "appendFrom": "qqbrowser",
+   "appendAt": "火影忍者"
+  },
+  {
+   "id": "reset",
+   "name": "选游戏重置测试",
+   "maxSeconds": 150,
+   "steps": [
+    {
+     "op": "launch",
+     "app": "礼包测试",
+     "packages": [
+      "com.siyuan.giftmock"
+     ],
+     "wait": 500
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3
+    },
+    {
+     "op": "tap",
+     "t": "看重置",
+     "exact": true,
+     "after": 1500
+    }
+   ],
+   "appendFrom": "qqbrowser",
+   "appendAt": "火影忍者"
   },
   {
    "id": "flaky",

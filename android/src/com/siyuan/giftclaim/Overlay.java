@@ -80,6 +80,19 @@ final class Overlay {
         });
     }
 
+    /** Large and red: the user has to do something on the screen. null: back to normal. */
+    void alert(String text) {
+        service.main.post(() -> {
+            if (label == null) return;
+            boolean on = text != null;
+            if (on) label.setText(text);
+            label.setTextSize(on ? 17 : 12);
+            label.setMaxWidth(Ui.dp(service, on ? 170 : 120));
+            view.setBackground(Ui.shape(service, on ? 0xf0b3261e : 0xe6111318, Ui.AMBER, 12));
+            view.post(this::measure);
+        });
+    }
+
     private void measure() {
         if (view == null) return;
         int[] at = new int[2];

@@ -31,6 +31,8 @@ public class MockActivity extends Activity {
         else if ("late".equals(page)) late();
         else if ("station".equals(page)) station();
         else if ("role".equals(page) || "lost".equals(page)) role("lost".equals(page));
+        else if ("consent".equals(page) || "refuse".equals(page)) consent("consent".equals(page));
+        else if ("games".equals(page) || "reset".equals(page)) games("games".equals(page));
         else if ("flaky".equals(page)) flaky();
         else if ("cover".equals(page)) cover();
         else if ("tasks".equals(page)) tasks();
@@ -147,6 +149,10 @@ public class MockActivity extends Activity {
             ((ViewGroup) greyLayer.getParent()).removeView(greyLayer);
         } else if ("ads".equals(page) || "guide".equals(page) || "late".equals(page)) mark(page + "-back");   // Back does nothing here
         else {
+            if (gameBack != null) {
+                gameBack.run();
+                return;
+            }
             if (station != null) {
                 if (station.back()) return;
                 mark("station-exit");       // the mini program would be closed
@@ -302,6 +308,175 @@ public class MockActivity extends Activity {
         setContentView(f);
     }
 
+    /**
+     * 掌上道聚城 12-29: 一键领取 brings up 角色绑定授权. Only the user may press 确认授权: here the page does it by itself
+     * after 9 s ("the user"), or never. A tap beside the window closes it, as on the tablet.
+     */
+    private void consent(boolean agrees) {
+        String id = agrees ? "consent-" : "refuse-";
+        android.widget.FrameLayout f = new android.widget.FrameLayout(this);
+        LinearLayout p = column();
+        for (String t : new String[]{"火影忍者手游", "福利礼包", "聚豆礼包"}) p.addView(label(t));
+        LinearLayout row = new LinearLayout(this);
+        TextView count = label("2个免费礼包可一键领取");
+        row.addView(count);
+        p.addView(row);
+        p.addView(label("7日签到礼包"));
+        row.addView(button("一键领取", () -> {
+            mark(id + "oneclick");
+            LinearLayout cover = new LinearLayout(this);
+            cover.setOrientation(LinearLayout.VERTICAL);
+            cover.setBackgroundColor(0x90000000);
+            cover.setOnClickListener(v -> {
+                mark(id + "closed");
+                f.removeView(cover);
+            });
+            cover.addView(new View(this), new LinearLayout.LayoutParams(10, 0, 1));
+            LinearLayout sheet = column();
+            sheet.setClickable(true);
+            for (String t : new String[]{"角色绑定授权", "掌上道聚城申请使用", "您的游戏角色、道具信息", "7日内不再提醒"}) sheet.addView(label(t));
+            sheet.addView(button("确认授权", () -> mark(id + "tapped-by-helper")));
+            cover.addView(sheet);
+            f.postDelayed(() -> f.addView(cover), 900);
+            if (!agrees) return;
+            f.postDelayed(() -> {
+                if (cover.getParent() == null) return;
+                mark(id + "user");
+                f.removeView(cover);
+                View grey = new View(this);
+                grey.setBackgroundColor(0x90000000);
+                grey.setOnClickListener(v -> mark(id + "grey"));
+                f.addView(grey);
+                f.postDelayed(() -> {
+                    f.removeView(grey);
+                    count.setText("1个免费礼包可一键领取");
+                    LinearLayout done = column();
+                    done.setClickable(true);
+                    done.addView(label("恭喜您领取了1个礼包"));
+                    done.addView(button("确认", () -> {
+                        mark(id + "confirmed");
+                        f.removeView(done);
+                    }));
+                    f.addView(done);
+                }, 5000);
+            }, 10000);
+        }));
+        f.addView(p);
+        setContentView(f);
+    }
+
+    /**
+     * QQ浏览器 12-29, channel 游戏: right after 火影忍者 is chosen the page goes back to the first game, with an ad on top
+     * (or without one). 去领取 of the wrong game asks for that game's data; Back closes the question, then the page.
+     */
+    private Runnable gameBack;
+
+    private void games(boolean withAd) {
+        String id = withAd ? "games-" : "reset-";
+        android.widget.FrameLayout f = new android.widget.FrameLayout(this);
+        String[] chosen = {"异人之下"};
+        boolean[] once = {false};
+        LinearLayout p = column();
+        p.addView(new View(this), new LinearLayout.LayoutParams(10, dp(130)));
+        LinearLayout tabs = new LinearLayout(this);
+        TextView act = label("活动·异人之下");
+        p.addView(tabs);
+        p.addView(act);
+        for (String g : new String[]{"异人之下", "火影忍者", "三角洲"}) {
+            tabs.addView(button(g, () -> {
+                mark(id + (g.equals("火影忍者") ? "naruto" : "other"));
+                chosen[0] = g;
+                act.setText("活动·" + g);
+                if (once[0]) return;
+                once[0] = true;
+                f.postDelayed(() -> {
+                    chosen[0] = "异人之下";
+                    act.setText("活动·异人之下");
+                    if (withAd) f.addView(new Ad(id));
+                }, 700);
+            }));
+        }
+        LinearLayout row = new LinearLayout(this);
+        row.addView(label("礼包·1个礼包未领取      "));
+        row.addView(button("去领取", () -> {
+            boolean right = chosen[0].equals("火影忍者");
+            mark(id + (right ? "right" : "wrong"));
+            LinearLayout page = column();
+            page.setClickable(true);
+            page.addView(label(chosen[0]));
+            page.addView(label("福利"));
+            page.addView(new View(this), new LinearLayout.LayoutParams(10, dp(200)));
+            page.addView(label(right ? "恭喜获得" : "1个礼包未领取"));
+            page.addView(label("QQ浏览器渠道用户认证"));
+            f.addView(page);
+            LinearLayout q = column();
+            if (!right) {
+                q.setClickable(true);
+                q.addView(new View(this), new LinearLayout.LayoutParams(10, dp(300)));
+                q.addView(label("QQ浏览器申请使用您的游戏数据"));
+                q.addView(label(chosen[0]));
+                q.addView(button("同意", () -> mark(id + "agreed")));
+                q.addView(button("拒绝", () -> mark(id + "refused")));
+                f.addView(q);
+            }
+            gameBack = () -> {
+                if (q.getParent() != null) {
+                    f.removeView(q);
+                } else {
+                    f.removeView(page);
+                    gameBack = null;
+                }
+            };
+        }));
+        p.addView(row);
+        for (String t : new String[]{"抢Q币", "发现", "更多活动福利"}) p.addView(label(t));
+        f.addView(p);
+        setContentView(f);
+    }
+
+    /** A picture ad drawn like the one of QQ浏览器, 12-29: × in a circle under it. */
+    private final class Ad extends View {
+        private final android.graphics.Paint q = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final String id;
+
+        Ad(String id) {
+            super(MockActivity.this);
+            this.id = id;
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            mark(id + "ad-shown");
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas c) {
+            float k = getHeight() / 1504f, x = getWidth() / 2f, y = 1166 * k;
+            c.drawColor(0xa8000000);
+            q.setStyle(android.graphics.Paint.Style.FILL);
+            q.setColor(0xff4a2a80);
+            c.drawCircle(x, 620 * k, 280 * k, q);
+            q.setColor(0xffe0204a);
+            c.drawRect(x - 145 * k, 1003 * k, x + 145 * k, 1078 * k, q);
+            q.setColor(Color.WHITE);
+            q.setTextSize(44 * k);
+            q.setTextAlign(android.graphics.Paint.Align.CENTER);
+            c.drawText("立即前往", x, 1056 * k, q);
+            q.setStyle(android.graphics.Paint.Style.STROKE);
+            q.setStrokeWidth(4 * k);
+            c.drawCircle(x, y, 36 * k, q);
+            c.drawLine(x - 12 * k, y - 12 * k, x + 12 * k, y + 12 * k, q);
+            c.drawLine(x + 12 * k, y - 12 * k, x - 12 * k, y + 12 * k, q);
+        }
+
+        @Override
+        public boolean onTouchEvent(android.view.MotionEvent e) {
+            if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                boolean in = Math.hypot(e.getX() - getWidth() / 2f, e.getY() - 1166 * getHeight() / 1504f) <= 40 * getHeight() / 1504f;
+                mark(id + (in ? "ad-closed" : "ad-clicked"));
+                if (in) ((ViewGroup) getParent()).removeView(this);
+            }
+            return true;
+        }
+    }
+
     private static int flakyRuns;
 
     /** Works only the second time it is opened. */
@@ -348,12 +523,14 @@ public class MockActivity extends Activity {
         l.addView(button("同意", () -> mark("agree")));
         l.addView(button("看广告页", () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", "ads"))));
         l.addView(button("看引导页", () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", "guide"))));
-        LinearLayout pages = new LinearLayout(this);
-        String[][] more = {{"看慢首页", "late"}, {"看福利站", "station"}, {"看掌聚", "role"}, {"看点丢", "lost"}, {"看大图", "cover"}, {"看不稳定", "flaky"}};
+        LinearLayout pages = new LinearLayout(this), pages2 = new LinearLayout(this);
+        String[][] more = {{"看慢首页", "late"}, {"看福利站", "station"}, {"看掌聚", "role"}, {"看点丢", "lost"}, {"看大图", "cover"}, {"看不稳定", "flaky"},
+                {"看授权", "consent"}, {"看不授权", "refuse"}, {"看游戏", "games"}, {"看重置", "reset"}};
         for (String[] m : more) {
-            pages.addView(button(m[0], () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", m[1]))));
+            (pages.getChildCount() < 6 ? pages : pages2).addView(button(m[0], () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", m[1]))));
         }
         l.addView(pages);
+        l.addView(pages2);
         TextView slow = label("");
         l.addView(button("慢加载", () -> {
             slow.setText("加载中");

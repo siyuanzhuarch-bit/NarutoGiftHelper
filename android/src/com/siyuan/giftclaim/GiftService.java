@@ -77,16 +77,12 @@ public class GiftService extends AccessibilityService {
         super.onDestroy();
     }
 
-    /** Volume down stops a run (the key is swallowed only while a run is going on). */
+    /** Keys are only logged. Volume down used to stop a run: turning the sound down ended 福利站 half way (12-29). */
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
         Engine e = engine;
         boolean running = e != null && e.isRunning();
         if (running) Log.app(this, "按键 " + KeyEvent.keyCodeToString(event.getKeyCode()) + " " + event.getAction());
-        if (running && event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN) e.requestStop("按了音量下键");
-            return true;
-        }
         return false;
     }
 
@@ -157,6 +153,18 @@ public class GiftService extends AccessibilityService {
         } catch (RuntimeException ignored) {
         }
         return null;
+    }
+
+    /** Three short buzzes: something needs the user. */
+    void buzz() {
+        try {
+            android.os.Vibrator v = getSystemService(android.os.Vibrator.class);
+            if (v != null && v.hasVibrator()) {
+                v.vibrate(android.os.VibrationEffect.createWaveform(new long[]{0, 250, 150, 250, 150, 400}, -1));
+            }
+        } catch (RuntimeException e) {
+            Log.app(this, "振动失败：" + e);
+        }
     }
 
     float density() { return getResources().getDisplayMetrics().density; }

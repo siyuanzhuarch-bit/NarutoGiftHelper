@@ -1,9 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.siyuan.giftclaim" android:versionCode="14" android:versionName="1.2.7">
+    package="com.siyuan.giftclaim" android:versionCode="15" android:versionName="1.2.8">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <!-- Update check, rules update and optional diagnostics upload. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- A short buzz when a step needs the user (a consent only they can give). -->
+    <uses-permission android:name="android.permission.VIBRATE"/>
     <!-- Find the gift apps by their launcher name. -->
     <queries>
         <intent>

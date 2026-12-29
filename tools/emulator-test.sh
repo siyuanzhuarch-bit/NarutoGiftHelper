@@ -2,7 +2,7 @@
 # End-to-end test on an Android emulator: the helper must really click through the mock gift app.
 #   bash tools/emulator-test.sh <test helper apk> <mock apk> <output dir>
 # Run 1 (mock + missing): every step of the mock flow, a missing app → clean failure with evidence.
-# Run 2 (slow): volume-down, reported only (the emulator cannot deliver the key). Run 3 (slow): the on-screen 停止 button must stop it.
+# Run 2 (slow): volume-down must not stop it (the emulator may not deliver the key at all). Run 3 (slow): the on-screen 停止 button must stop it.
 set -uo pipefail
 apk="$1"; mock="$2"; out="$3"
 mkdir -p "$out"
@@ -52,10 +52,10 @@ adb logcat -c
 echo "== run 1: mock + missing"
 adb shell am start -n $pkg/.StartActivity
 sleep 20; adb exec-out screencap -p > "$out/during-run1.png"
-wait_runs 1 780 || echo "run 1 did not finish in time"
+wait_runs 1 1020 || echo "run 1 did not finish in time"
 sleep 3; adb exec-out screencap -p > "$out/after-run1.png"
 
-echo "== run 2: stop with the hardware volume-down key"
+echo "== run 2: the volume-down key must not stop a run"
 adb shell am start -n $pkg/.StartActivity --es only slow
 sleep 10
 # a real key press through the emulator (shell "input keyevent" skips the accessibility key filter)
@@ -64,7 +64,7 @@ sleep 0.2
 adb emu event send EV_KEY:KEY_VOLUMEDOWN:0 || true
 sleep 2
 echo "music volume after the key during the run: $(vol)"
-wait_runs 2 60 || echo "run 2 did not stop in time"
+wait_runs 2 120 || echo "run 2 did not finish in time"
 sleep 3; adb exec-out screencap -p > "$out/after-run2.png"
 
 echo "== run 3: stop with the on-screen 停止 button"

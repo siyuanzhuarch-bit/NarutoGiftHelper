@@ -115,7 +115,7 @@ final class Engine extends Thread {
             for (int i = 0; i < chosen.size() && stopReason == null; i++) {
                 RunReport.Platform first = report.platforms.get(i);
                 boolean bad = RunReport.FAIL.equals(first.status) || RunReport.WARN.equals(first.status);
-                if (!bad || notInstalled.contains(first.id) || !chosen.get(i).optBoolean("retry", true)) continue;
+                if (!bad || notInstalled.contains(first.id) || upToUser.contains(first.id) || !chosen.get(i).optBoolean("retry", true)) continue;
                 boolean go = platform(chosen.get(i), "补一次");
                 RunReport.Platform second = report.platforms.remove(report.platforms.size() - 1);
                 first.log.add("—— 没成功，自动补跑一次 ——");
@@ -151,6 +151,8 @@ final class Engine extends Thread {
     }
 
     private final Set<String> notInstalled = new HashSet<>();
+    /** Only the user can go on here (a consent they did not give): running it again would only ask again. */
+    private final Set<String> upToUser = new HashSet<>();
 
     /** Runs one platform into a new entry of the report; false when the user stopped. */
     private boolean platform(JSONObject p, String count) {
@@ -163,6 +165,8 @@ final class Engine extends Thread {
         coveredSince = 0;
         adSaved = false;
         lastPkg = null;
+        choice = null;
+        asked.clear();
         s.overlay.status(count + " " + cur.name);
         long t0 = System.currentTimeMillis();
         deadline = t0 + p.optLong("maxSeconds", 240) * 1000;
@@ -227,6 +231,7 @@ final class Engine extends Thread {
             pause(900);
             f.forgetPicture();
             coveredSince = 0;
+            chooseAgain();
             return 1;
         }
         if (f.dimmed() || busyWord(all) != null) {
@@ -243,9 +248,76 @@ final class Engine extends Thread {
             pause(1200);
             f.forgetPicture();
             coveredSince = 0;
+            chooseAgain();
             return 1;
         }
         return 0;
+    }
+
+    /** The last tap of a rule marked "sticky": it chose something on a page that stays open (a tab, a game). */
+    private JSONObject choice;
+
+    /**
+     * QQ浏览器 12-29: an ad came up right after 火影忍者 was chosen, the window went from landscape to portrait
+     * and was back at the first game. After closing an ad such a choice is made once more.
+     */
+    private void chooseAgain() {
+        JSONObject st = choice;
+        if (st == null) return;
+        choice = null;                      // not again from inside this very tap
+        line("广告可能打断了刚才的选择，再选一次「" + spec(st, "t").show() + "」");
+        tap(st);
+        f.forgetPicture();
+    }
+
+    private final Set<String> asked = new HashSet<>();
+
+    /**
+     * The app asks for a consent (掌上道聚城 角色绑定授权, 12-29). That is the user's to give, never ours: say so on the
+     * strip, vibrate, and wait until the window is gone. True when it was; ends this platform when it stays.
+     */
+    private boolean askUser(JSONObject st, List<Finder.Hit> all) {
+        JSONObject ask = st == null ? null : st.optJSONObject("ask");
+        if (ask == null) return false;
+        Finder.Spec sp = spec(ask, "exists");
+        if (first(f.filter(all, sp)) == null) return false;
+        String msg = ask.optString("msg", "需要你在屏幕上确认一下");
+        long wait = ask.optLong("wait", 90000), start = System.currentTimeMillis();
+        if (asked.add(sp.show())) {
+            line("⏸ " + msg + "（这一步只能你自己决定，我等你 " + wait / 1000 + " 秒）");
+            evidence("ask", msg);
+            try {
+                long buzz = 0;
+                int gone = 0;
+                while (System.currentTimeMillis() - start < wait) {
+                    check();
+                    long now = System.currentTimeMillis();
+                    s.overlay.alert(msg + "\n还等 " + (wait - (now - start)) / 1000 + " 秒");
+                    if (now - buzz > 15000) {
+                        buzz = now;
+                        s.buzz();
+                    }
+                    pause(700);
+                    List<Finder.Hit> look = f.all();
+                    if (first(f.filter(look, sp)) == null) look.addAll(f.ocrHits(300));
+                    gone = first(f.filter(look, sp)) == null ? gone + 1 : 0;
+                    if (gone < 2) continue;         // two looks: it may only be redrawn
+                    line("窗口已经关掉了，继续");
+                    s.actions++;                    // the user's own tap: the page needs its time again
+                    s.actionAt = System.currentTimeMillis();
+                    s.actionWasSwipe = false;
+                    return true;
+                }
+            } finally {
+                deadline += System.currentTimeMillis() - start;
+                s.overlay.alert(null);
+            }
+        }
+        upToUser.add(cur.id);
+        String why = ask.optString("fail", msg + "，没等到你确认，先跳过");
+        line("⚠ " + why);
+        cur.warn(why);
+        throw new Done();
     }
 
     // ------------------------------------------------------------------ interpreter
@@ -755,6 +827,7 @@ final class Engine extends Thread {
         int x = h.cx() + (int) Math.round(st.optDouble("dx", 0) * h.h());
         int y = h.cy() + (int) Math.round(st.optDouble("dy", 0) * h.h());
         tapHit(h, x, y);
+        choice = st.optBoolean("sticky") ? st : null;
         pause(st.optLong("after", 1500));
         for (int k = 0; k < again; k++) {
             check();
@@ -1164,6 +1237,7 @@ final class Engine extends Thread {
         }, pair[1]);
         line("「" + pair[0].label + "」那一行：");
         tapHit(b, b.cx(), b.cy());
+        choice = null;
         pause(st.optLong("after", 1800));
         return true;
     }
@@ -1370,6 +1444,12 @@ final class Engine extends Thread {
         while (true) {
             check();
             List<Finder.Hit> all = f.all();
+            if (askUser(st, all)) {
+                prev = null;
+                start = System.currentTimeMillis();
+                end = start + timeout;
+                continue;
+            }
             T hit = test.apply(all);
             if (hit != null) return hit;
             boolean last = System.currentTimeMillis() >= end;
@@ -1377,6 +1457,12 @@ final class Engine extends Thread {
                 // the first look may reuse the picture of the step before (nothing was tapped since)
                 all.addAll(f.ocrHits(prev == null ? 1500 : 500));
                 Set<String> words = see(all);
+                if (askUser(st, all)) {     // before the test: the page behind the window can still be read
+                    prev = null;
+                    start = System.currentTimeMillis();
+                    end = start + timeout;
+                    continue;
+                }
                 hit = test.apply(all);
                 if (hit != null) return hit;
                 int over = guarded ? guard(all) : 0;
