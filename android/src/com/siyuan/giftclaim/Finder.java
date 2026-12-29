@@ -180,6 +180,37 @@ final class Finder {
     }
 
     /**
+     * Whether this text lies under a grey layer: nothing near it is bright, not even white letters on a button. Checked
+     * on 22 real pictures with a popup or loading layer (12-23 to 12-29): no button of a popup counts as buried.
+     */
+    boolean buried(Hit h) {
+        if (picture == null || !covered()) return false;
+        int n = 0, bright = 0, m = h.h();
+        for (int y = Math.max(0, h.r.top - m / 4); y < Math.min(pictureH, h.r.bottom + m / 4); y += 2) {
+            for (int x = Math.max(0, h.r.left - m); x < Math.min(pictureW, h.r.right + m); x += 2) {
+                int c = picture[y * pictureW + x];
+                n++;
+                if (((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10 >= 150) bright++;
+            }
+        }
+        return n > 0 && bright * 100 < n;
+    }
+
+    /** Takes a new picture without reading any text (0.1 s instead of a second). */
+    void peek() {
+        Bitmap shot = service.screenshot();
+        if (shot == null) return;
+        int w = shot.getWidth(), h = shot.getHeight();
+        int[] px = new int[w * h];
+        shot.getPixels(px, 0, w, 0, 0, w, h);
+        shot.recycle();
+        picture = px;
+        pictureW = w;
+        pictureH = h;
+        ocrCache = null;                    // what was read belongs to the picture before
+    }
+
+    /**
      * Where the screen has something darker than its background, on a coarse grid: enough to tell whether a page
      * was left or came back without reading any text (a reading takes about a second, this 0.1 s).
      * Measured on 福利站 (12-25): same page 0.92, another page at most 0.37; the tab bar on another tab 0.75,

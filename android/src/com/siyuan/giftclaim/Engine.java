@@ -266,7 +266,9 @@ final class Engine extends Thread {
         if (st == null) return;
         choice = null;                      // not again from inside this very tap
         line("广告可能打断了刚才的选择，再选一次「" + spec(st, "t").show() + "」");
+        int outer = uncovers;
         tap(st);
+        uncovers = outer;
         f.forgetPicture();
     }
 
@@ -816,13 +818,47 @@ final class Engine extends Thread {
         return best;
     }
 
+    private int uncovers;
+
+    /**
+     * Just before a tap: text under an ad or a grey loading layer can still be read, but the tap would hit what lies
+     * on top (emulator 12-29: 去领取 behind an ad opened the ad). Closes the ad or waits for the page; true: look again.
+     */
+    private boolean uncover(Finder.Hit h, JSONObject st) {
+        if (!st.optBoolean("guard", true) || uncovers >= 4) return false;
+        f.peek();
+        if (!f.buried(h)) return false;
+        long end = System.currentTimeMillis() + 46000;
+        while (System.currentTimeMillis() < end) {
+            check();
+            List<Finder.Hit> all = f.all();
+            all.addAll(f.ocrHits(0));
+            int over = guard(all);
+            if (over == 0) {
+                if (f.covered()) return false;      // something unknown: go on as before
+                break;
+            }
+            if (over == 1) break;
+            pause(400);
+        }
+        uncovers++;
+        line("「" + h.label + "」刚才被盖住了，重新找一遍再点");
+        return true;
+    }
+
     private boolean tap(JSONObject st) {
+        uncovers = 0;
+        return tapOpen(st);
+    }
+
+    private boolean tapOpen(JSONObject st) {
         Finder.Spec tsp = spec(st, "t");
         Finder.Hit h = waitFirst(tsp, st.optLong("timeout", 5000), true, st);
         if (h == null) return false;
         final Finder.Hit first = h;
         int again = st.optInt("again", 0);     // tap at once, and once more if the button is still there afterwards
         if (again == 0) h = settle(all -> nearest(f.filter(all, tsp), first), h);
+        if (uncover(h, st)) return tapOpen(st);
         if ("ocr".equals(h.pkg)) line("（截图识别到「" + h.label + "」）");
         int x = h.cx() + (int) Math.round(st.optDouble("dx", 0) * h.h());
         int y = h.cy() + (int) Math.round(st.optDouble("dy", 0) * h.h());
@@ -1225,6 +1261,11 @@ final class Engine extends Thread {
     }
 
     private boolean tapRow(JSONObject st) {
+        uncovers = 0;
+        return tapRowOpen(st);
+    }
+
+    private boolean tapRowOpen(JSONObject st) {
         Finder.Spec row = spec(st, "row");
         Finder.Spec btn = new Finder.Spec(st.optString("btn"), st.optBoolean("btnExact", true), 0, 1);
         // the row can be readable while its button is not (心悦俱乐部: 去领取 is only on the picture),
@@ -1235,6 +1276,7 @@ final class Engine extends Thread {
             Finder.Hit[] now = pair(all, row, btn);
             return now == null ? null : now[1];
         }, pair[1]);
+        if (uncover(b, st)) return tapRowOpen(st);
         line("「" + pair[0].label + "」那一行：");
         tapHit(b, b.cx(), b.cy());
         choice = null;
@@ -1279,6 +1321,11 @@ final class Engine extends Thread {
     }
 
     private boolean tapNear(JSONObject st) {
+        uncovers = 0;
+        return tapNearOpen(st);
+    }
+
+    private boolean tapNearOpen(JSONObject st) {
         Finder.Spec anchor = spec(st, "anchor");
         Finder.Spec ref = st.has("sameRowAs")
                 ? new Finder.Spec(st.optString("sameRowAs"), st.optBoolean("refExact", true), 0, 1) : null;
@@ -1292,6 +1339,7 @@ final class Engine extends Thread {
         if ("rightmost".equals(st.optString("pick"))) {
             for (Finder.Hit x : anchors) if (x.cx() > a.cx()) a = x;
         }
+        if (uncover(a, st)) return tapNearOpen(st);
         // dx/dy count in text heights, fx/fy in screen heights (steadier: OCR boxes vary in height)
         Rect sc = s.screen();
         int x = clamp(a.cx() + (int) Math.round(st.optDouble("dx", 0) * a.h() + st.optDouble("fx", 0) * sc.height()),

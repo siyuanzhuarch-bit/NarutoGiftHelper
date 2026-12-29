@@ -525,7 +525,7 @@ public class MockActivity extends Activity {
         l.addView(button("看引导页", () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", "guide"))));
         LinearLayout pages = new LinearLayout(this), pages2 = new LinearLayout(this);
         String[][] more = {{"看慢首页", "late"}, {"看福利站", "station"}, {"看掌聚", "role"}, {"看点丢", "lost"}, {"看大图", "cover"}, {"看不稳定", "flaky"},
-                {"看授权", "consent"}, {"看不授权", "refuse"}, {"看游戏", "games"}, {"看重置", "reset"}};
+                {"看绑定", "consent"}, {"看不绑定", "refuse"}, {"看游戏", "games"}, {"看重置", "reset"}};
         for (String[] m : more) {
             (pages.getChildCount() < 6 ? pages : pages2).addView(button(m[0], () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", m[1]))));
         }
