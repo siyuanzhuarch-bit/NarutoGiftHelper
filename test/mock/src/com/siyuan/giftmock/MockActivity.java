@@ -229,7 +229,7 @@ public class MockActivity extends Activity {
             grey.postDelayed(() -> grey.addView(button("关闭", () -> {
                 mark("late-ad-closed");
                 f.removeView(grey);
-            }), new android.widget.FrameLayout.LayoutParams(dp(300), dp(120), android.view.Gravity.CENTER)), 5000);
+            }), new android.widget.FrameLayout.LayoutParams(dp(300), dp(120), android.view.Gravity.CENTER)), 10000);    // a slow test machine needs 5 s for one look
             setContentView(f);
         }, 12000);
     }
