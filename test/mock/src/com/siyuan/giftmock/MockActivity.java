@@ -396,9 +396,11 @@ public class MockActivity extends Activity {
                     page.addView(new View(this), new LinearLayout.LayoutParams(10, dp(200)));
                     for (String t : new String[]{"火影忍者", "正版火影忍者格斗手游", "攻略", "点击选择角色", "极速更新"}) page.addView(label(t));
                     f.addView(page);
+                    p.setVisibility(View.INVISIBLE);
                     f.postDelayed(() -> f.addView(new Ad(id)), 700);
                     gameBack = () -> {
                         f.removeView(page);
+                        p.setVisibility(View.VISIBLE);
                         gameBack = null;
                     };
                     return;

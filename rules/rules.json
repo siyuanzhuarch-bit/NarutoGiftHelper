@@ -357,12 +357,57 @@
      "after": 1500,
      "else": [
       {
-       "op": "note",
-       "msg": "没找到「X个礼包未领取」那一行，没领到",
-       "level": "warn"
-      },
-      {
-       "op": "stop"
+       "op": "if",
+       "exists": "re:正版火影|^攻略$|^极速更新$",
+       "region": [
+        0.12,
+        1
+       ],
+       "timeout": 0,
+       "then": [
+        {
+         "op": "note",
+         "msg": "直接进了火影忍者的详情页，退回列表再领"
+        },
+        {
+         "op": "back",
+         "after": 1500
+        },
+        {
+         "op": "backTo",
+         "t": "去看看",
+         "max": 3,
+         "fail": "退不回游戏频道",
+         "exact": true
+        },
+        {
+         "op": "tapRow",
+         "row": "re:\\d+个礼包未领取",
+         "btn": "去领取",
+         "timeout": 8000,
+         "after": 1500,
+         "else": [
+          {
+           "op": "note",
+           "msg": "没找到「X个礼包未领取」那一行，没领到",
+           "level": "warn"
+          },
+          {
+           "op": "stop"
+          }
+         ]
+        }
+       ],
+       "else": [
+        {
+         "op": "note",
+         "msg": "没找到「X个礼包未领取」那一行，没领到",
+         "level": "warn"
+        },
+        {
+         "op": "stop"
+        }
+       ]
       }
      ]
     },
@@ -446,12 +491,57 @@
          "after": 1500,
          "else": [
           {
-           "op": "note",
-           "msg": "没找到「X个礼包未领取」那一行，没领到",
-           "level": "warn"
-          },
-          {
-           "op": "stop"
+           "op": "if",
+           "exists": "re:正版火影|^攻略$|^极速更新$",
+           "region": [
+            0.12,
+            1
+           ],
+           "timeout": 0,
+           "then": [
+            {
+             "op": "note",
+             "msg": "直接进了火影忍者的详情页，退回列表再领"
+            },
+            {
+             "op": "back",
+             "after": 1500
+            },
+            {
+             "op": "backTo",
+             "t": "去看看",
+             "max": 3,
+             "fail": "退不回游戏频道",
+             "exact": true
+            },
+            {
+             "op": "tapRow",
+             "row": "re:\\d+个礼包未领取",
+             "btn": "去领取",
+             "timeout": 8000,
+             "after": 1500,
+             "else": [
+              {
+               "op": "note",
+               "msg": "没找到「X个礼包未领取」那一行，没领到",
+               "level": "warn"
+              },
+              {
+               "op": "stop"
+              }
+             ]
+            }
+           ],
+           "else": [
+            {
+             "op": "note",
+             "msg": "没找到「X个礼包未领取」那一行，没领到",
+             "level": "warn"
+            },
+            {
+             "op": "stop"
+            }
+           ]
           }
          ]
         },
@@ -535,12 +625,57 @@
              "after": 1500,
              "else": [
               {
-               "op": "note",
-               "msg": "没找到「X个礼包未领取」那一行，没领到",
-               "level": "warn"
-              },
-              {
-               "op": "stop"
+               "op": "if",
+               "exists": "re:正版火影|^攻略$|^极速更新$",
+               "region": [
+                0.12,
+                1
+               ],
+               "timeout": 0,
+               "then": [
+                {
+                 "op": "note",
+                 "msg": "直接进了火影忍者的详情页，退回列表再领"
+                },
+                {
+                 "op": "back",
+                 "after": 1500
+                },
+                {
+                 "op": "backTo",
+                 "t": "去看看",
+                 "max": 3,
+                 "fail": "退不回游戏频道",
+                 "exact": true
+                },
+                {
+                 "op": "tapRow",
+                 "row": "re:\\d+个礼包未领取",
+                 "btn": "去领取",
+                 "timeout": 8000,
+                 "after": 1500,
+                 "else": [
+                  {
+                   "op": "note",
+                   "msg": "没找到「X个礼包未领取」那一行，没领到",
+                   "level": "warn"
+                  },
+                  {
+                   "op": "stop"
+                  }
+                 ]
+                }
+               ],
+               "else": [
+                {
+                 "op": "note",
+                 "msg": "没找到「X个礼包未领取」那一行，没领到",
+                 "level": "warn"
+                },
+                {
+                 "op": "stop"
+                }
+               ]
               }
              ]
             },

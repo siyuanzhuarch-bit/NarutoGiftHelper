@@ -357,6 +357,7 @@ final class Engine extends Thread {
                 pause(st.optLong("after", 1200));
                 return;
             case "back":
+                choice = null;              // another page now: choosing again there opened the wrong one (emulator 12-31)
                 s.pressBack();
                 line("返回");
                 pause(st.optLong("after", 1500));
