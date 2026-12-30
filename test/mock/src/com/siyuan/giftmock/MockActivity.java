@@ -32,7 +32,8 @@ public class MockActivity extends Activity {
         else if ("station".equals(page)) station();
         else if ("role".equals(page) || "lost".equals(page)) role("lost".equals(page));
         else if ("consent".equals(page) || "refuse".equals(page)) consent("consent".equals(page));
-        else if ("games".equals(page) || "reset".equals(page)) games("games".equals(page));
+        else if ("games".equals(page) || "reset".equals(page) || "tapped".equals(page)) games(page);
+        else if ("first".equals(page)) first();
         else if ("flaky".equals(page)) flaky();
         else if ("cover".equals(page)) cover();
         else if ("tasks".equals(page)) tasks();
@@ -371,19 +372,37 @@ public class MockActivity extends Activity {
      */
     private Runnable gameBack;
 
-    private void games(boolean withAd) {
-        String id = withAd ? "games-" : "reset-";
+    private void games(String mode) {
+        boolean withAd = mode.equals("games");
+        // 12-31: 火影忍者 stands first and is chosen already; a tap on the chosen game opens its page, without 恭喜获得
+        boolean naruto = mode.equals("first");
+        boolean opens = naruto || mode.equals("tapped");
+        String id = mode + "-";
         android.widget.FrameLayout f = new android.widget.FrameLayout(this);
-        String[] chosen = {"异人之下"};
-        boolean[] once = {false};
+        String[] chosen = {opens ? "火影忍者" : "异人之下"};
+        boolean[] once = {opens};
         LinearLayout p = column();
         p.addView(new View(this), new LinearLayout.LayoutParams(10, dp(130)));
         LinearLayout tabs = new LinearLayout(this);
-        TextView act = label("活动·异人之下");
+        TextView act = label("活动·" + chosen[0]);
         p.addView(tabs);
         p.addView(act);
-        for (String g : new String[]{"异人之下", "火影忍者", "三角洲"}) {
+        for (String g : naruto ? new String[]{"火影忍者", "异人之下", "三角洲"} : new String[]{"异人之下", "火影忍者", "三角洲"}) {
             tabs.addView(button(g, () -> {
+                if (opens && g.equals(chosen[0])) {
+                    mark(id + "detail");
+                    LinearLayout page = column();
+                    page.setClickable(true);
+                    page.addView(new View(this), new LinearLayout.LayoutParams(10, dp(200)));
+                    for (String t : new String[]{"火影忍者", "正版火影忍者格斗手游", "攻略", "点击选择角色", "极速更新"}) page.addView(label(t));
+                    f.addView(page);
+                    f.postDelayed(() -> f.addView(new Ad(id)), 700);
+                    gameBack = () -> {
+                        f.removeView(page);
+                        gameBack = null;
+                    };
+                    return;
+                }
                 mark(id + (g.equals("火影忍者") ? "naruto" : "other"));
                 chosen[0] = g;
                 act.setText("活动·" + g);
@@ -429,9 +448,37 @@ public class MockActivity extends Activity {
             };
         }));
         p.addView(row);
-        for (String t : new String[]{"抢Q币", "发现", "更多活动福利"}) p.addView(label(t));
+        for (String t : new String[]{"抢Q币", "去看看", "发现", "更多活动福利"}) p.addView(label(t));
         f.addView(p);
         setContentView(f);
+    }
+
+    /** QQ浏览器 12-31: the home page with 将QQ浏览器设为默认浏览器 over it, a window of its own. */
+    private void first() {
+        LinearLayout p = column();
+        LinearLayout tabs = new LinearLayout(this);
+        for (String t : new String[]{"视频", "推荐", "游戏", "短剧"}) {
+            tabs.addView(button(t, () -> {
+                if (!t.equals("游戏")) return;
+                mark("first-games");
+                games("first");
+            }));
+        }
+        p.addView(tabs);
+        for (String t : new String[]{"新年戏曲晚会", "多地年宵花热销", "小说", "首页", "多窗口"}) p.addView(label(t));
+        setContentView(p);
+        LinearLayout q = column();
+        q.addView(label("将QQ浏览器设为默认浏览器"));
+        q.addView(label("网页极速安全浏览、文件万能查看编辑"));
+        android.app.Dialog d = new android.app.Dialog(this);
+        q.addView(button("设为默认", () -> mark("first-default")));
+        q.addView(button("下次再说", () -> {
+            mark("first-later");
+            d.dismiss();
+        }));
+        d.setContentView(q);
+        d.setOnCancelListener(x -> mark("first-cancel"));
+        p.postDelayed(() -> { if (!isFinishing()) d.show(); }, 300);
     }
 
     /** A picture ad drawn like the one of QQ浏览器, 12-29: × in a circle under it. */
@@ -525,7 +572,8 @@ public class MockActivity extends Activity {
         l.addView(button("看引导页", () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", "guide"))));
         LinearLayout pages = new LinearLayout(this), pages2 = new LinearLayout(this);
         String[][] more = {{"看慢首页", "late"}, {"看福利站", "station"}, {"看掌聚", "role"}, {"看点丢", "lost"}, {"看大图", "cover"}, {"看不稳定", "flaky"},
-                {"看绑定", "consent"}, {"看不绑定", "refuse"}, {"看游戏", "games"}, {"看重置", "reset"}};
+                {"看绑定", "consent"}, {"看不绑定", "refuse"}, {"看游戏", "games"}, {"看重置", "reset"},
+                {"看第一", "first"}, {"看误点", "tapped"}};
         for (String[] m : more) {
             (pages.getChildCount() < 6 ? pages : pages2).addView(button(m[0], () -> startActivity(new Intent(this, MockActivity.class).putExtra("page", m[1]))));
         }

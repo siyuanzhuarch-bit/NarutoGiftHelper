@@ -1,8 +1,8 @@
 {
- "version": 13,
- "minApp": 15,
- "updated": "2026-12-29",
- "note": "掌聚弹「角色绑定授权」时停下来等你点；QQ浏览器被广告打断后重新选火影忍者",
+ "version": 14,
+ "minApp": 17,
+ "updated": "2026-12-31",
+ "note": "QQ浏览器：关掉「设为默认浏览器」，火影排第一时不再多点；福利站：签到窗口点了没反应会再点，选角色时等你选",
  "platforms": [
   {
    "id": "xinyue",
@@ -279,14 +279,22 @@
       0.25
      ],
      "closers": [
-      "跳过"
+      "跳过",
+      "下次再说",
+      "以后再说",
+      "稍后再说",
+      "暂不",
+      "我知道了",
+      "知道了",
+      "残忍拒绝"
      ],
      "adCues": [],
      "ring": false,
      "max": 4,
      "timeout": 15000,
      "calm": 600,
-     "fail": "开屏广告后没到首页"
+     "fail": "开屏广告后没到首页",
+     "still": 4000
     },
     {
      "op": "tap",
@@ -311,7 +319,35 @@
      "timeout": 6000,
      "after": 2000,
      "optional": true,
-     "sticky": true
+     "sticky": true,
+     "unlessFirst": true
+    },
+    {
+     "op": "if",
+     "exists": "re:正版火影|^攻略$|^极速更新$",
+     "region": [
+      0.12,
+      1
+     ],
+     "timeout": 1500,
+     "still": 1000,
+     "then": [
+      {
+       "op": "note",
+       "msg": "直接进了火影忍者的详情页，退回列表再领"
+      },
+      {
+       "op": "back",
+       "after": 1500
+      },
+      {
+       "op": "backTo",
+       "t": "去看看",
+       "max": 3,
+       "fail": "退不回游戏频道",
+       "exact": true
+      }
+     ]
     },
     {
      "op": "tapRow",
@@ -322,8 +358,8 @@
      "else": [
       {
        "op": "note",
-       "msg": "没有「X个礼包未领取」，今天已领完",
-       "evidence": true
+       "msg": "没找到「X个礼包未领取」那一行，没领到",
+       "level": "warn"
       },
       {
        "op": "stop"
@@ -332,18 +368,18 @@
     },
     {
      "op": "if",
-     "exists": "火影忍者",
-     "exact": true,
-     "region": [
-      0,
-      0.12
-     ],
-     "timeout": 8000,
+     "exists": "re:羁绊|雏田|勾玉|正版火影",
+     "timeout": 5000,
      "else": [
       {
        "op": "if",
-       "exists": "re:羁绊|雏田|勾玉",
-       "timeout": 1000,
+       "exists": "火影忍者",
+       "exact": true,
+       "region": [
+        0,
+        0.12
+       ],
+       "timeout": 4000,
        "else": [
         {
          "op": "note",
@@ -356,14 +392,10 @@
         },
         {
          "op": "backTo",
-         "t": "火影忍者",
-         "exact": true,
-         "region": [
-          0.12,
-          0.55
-         ],
+         "t": "去看看",
          "max": 3,
-         "fail": "进错了游戏页面，退不回游戏频道"
+         "fail": "退不回游戏频道",
+         "exact": true
         },
         {
          "op": "tap",
@@ -375,8 +407,36 @@
          ],
          "timeout": 6000,
          "after": 2000,
+         "optional": true,
          "sticky": true,
-         "fail": "游戏频道里没找到「火影忍者」"
+         "unlessFirst": true
+        },
+        {
+         "op": "if",
+         "exists": "re:正版火影|^攻略$|^极速更新$",
+         "region": [
+          0.12,
+          1
+         ],
+         "timeout": 1500,
+         "still": 1000,
+         "then": [
+          {
+           "op": "note",
+           "msg": "直接进了火影忍者的详情页，退回列表再领"
+          },
+          {
+           "op": "back",
+           "after": 1500
+          },
+          {
+           "op": "backTo",
+           "t": "去看看",
+           "max": 3,
+           "fail": "退不回游戏频道",
+           "exact": true
+          }
+         ]
         },
         {
          "op": "tapRow",
@@ -387,8 +447,8 @@
          "else": [
           {
            "op": "note",
-           "msg": "没有「X个礼包未领取」，今天已领完",
-           "evidence": true
+           "msg": "没找到「X个礼包未领取」那一行，没领到",
+           "level": "warn"
           },
           {
            "op": "stop"
@@ -397,18 +457,18 @@
         },
         {
          "op": "if",
-         "exists": "火影忍者",
-         "exact": true,
-         "region": [
-          0,
-          0.12
-         ],
-         "timeout": 8000,
+         "exists": "re:羁绊|雏田|勾玉|正版火影",
+         "timeout": 5000,
          "else": [
           {
            "op": "if",
-           "exists": "re:羁绊|雏田|勾玉",
-           "timeout": 1000,
+           "exists": "火影忍者",
+           "exact": true,
+           "region": [
+            0,
+            0.12
+           ],
+           "timeout": 4000,
            "else": [
             {
              "op": "note",
@@ -421,14 +481,10 @@
             },
             {
              "op": "backTo",
-             "t": "火影忍者",
-             "exact": true,
-             "region": [
-              0.12,
-              0.55
-             ],
+             "t": "去看看",
              "max": 3,
-             "fail": "进错了游戏页面，退不回游戏频道"
+             "fail": "退不回游戏频道",
+             "exact": true
             },
             {
              "op": "tap",
@@ -440,8 +496,36 @@
              ],
              "timeout": 6000,
              "after": 2000,
+             "optional": true,
              "sticky": true,
-             "fail": "游戏频道里没找到「火影忍者」"
+             "unlessFirst": true
+            },
+            {
+             "op": "if",
+             "exists": "re:正版火影|^攻略$|^极速更新$",
+             "region": [
+              0.12,
+              1
+             ],
+             "timeout": 1500,
+             "still": 1000,
+             "then": [
+              {
+               "op": "note",
+               "msg": "直接进了火影忍者的详情页，退回列表再领"
+              },
+              {
+               "op": "back",
+               "after": 1500
+              },
+              {
+               "op": "backTo",
+               "t": "去看看",
+               "max": 3,
+               "fail": "退不回游戏频道",
+               "exact": true
+              }
+             ]
             },
             {
              "op": "tapRow",
@@ -452,8 +536,8 @@
              "else": [
               {
                "op": "note",
-               "msg": "没有「X个礼包未领取」，今天已领完",
-               "evidence": true
+               "msg": "没找到「X个礼包未领取」那一行，没领到",
+               "level": "warn"
               },
               {
                "op": "stop"
@@ -462,18 +546,18 @@
             },
             {
              "op": "if",
-             "exists": "火影忍者",
-             "exact": true,
-             "region": [
-              0,
-              0.12
-             ],
-             "timeout": 8000,
+             "exists": "re:羁绊|雏田|勾玉|正版火影",
+             "timeout": 5000,
              "else": [
               {
                "op": "if",
-               "exists": "re:羁绊|雏田|勾玉",
-               "timeout": 1000,
+               "exists": "火影忍者",
+               "exact": true,
+               "region": [
+                0,
+                0.12
+               ],
+               "timeout": 4000,
                "else": [
                 {
                  "op": "note",
@@ -537,7 +621,7 @@
      "exact": true,
      "region": [
       0,
-      0.3
+      0.5
      ],
      "timeout": 2500,
      "after": 800,
@@ -1784,7 +1868,8 @@
        "level": "warn",
        "evidence": true
       }
-     ]
+     ],
+     "sign": "立即签到"
     },
     {
      "op": "tapNear",
@@ -2151,7 +2236,12 @@
      "msg": "福利站完成",
      "evidence": true
     }
-   ]
+   ],
+   "ask": {
+    "exists": "re:选择区服角色|^立即绑定$",
+    "msg": "福利站要你选领取角色，选好后点「立即绑定」",
+    "fail": "福利站弹出「选择区服角色」，需要你自己选角色并点「立即绑定」，选过以后再跑一次"
+   }
   }
  ]
 }

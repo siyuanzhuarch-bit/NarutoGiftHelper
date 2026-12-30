@@ -16,6 +16,7 @@ import java.util.List;
  * picture. It misbehaves like the real one: the list is refreshed late after a claim or a visit and rows move under
  * the finger, a tap right after scrolling only stops the list, 金币助手 does not open from the list (Android 11+: the
  * second tap does; Android 14: never, only the icon on 首页), the sign-in window comes late, a tab tapped too soon is lost.
+ * 立即签到 has no effect three times, then 选择区服角色 comes up with a × like an ad (12-31); "the user" answers it after 6 s.
  * An ad with a × lies over everything once (12-28): on 首页, or in the middle of the claims (Android 11). Back closes the
  * whole program then too.
  */
@@ -33,6 +34,8 @@ final class StationView extends View {
     private String page = "首页", back = "首页", dialog = "";
     private long tabAt, dragEnd, claimAt;
     private boolean expanded, signAsked, ad, adShown;
+    private boolean bound;
+    private int deadTaps;
     private float scroll, downX, downY, lastY;
     private boolean moved;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -116,8 +119,21 @@ final class StationView extends View {
             }
         }
         if (!dialog.isEmpty()) {
-            box(c, -3000, 0, 6000, 1504, 0xa0000000);
-            box(c, 850, 500, 1550, 1220, 0xffffffff);
+            box(c, 729, 146, 1672, 1388, 0xa0000000);       // the tab bar and the title stay bright, as on the tablet
+            box(c, 850, 500, 1550, dialog.equals("role") ? 1160 : 1220, 0xffffffff);
+            if (dialog.equals("role")) {
+                text(c, "选择区服角色", 1200, 560, 44, 0xffc9413a, true);
+                text(c, "QQ安卓鸿蒙2739区咒符引爆", 1200, 700, 34, 0xff333333, true);
+                button(c, "选择其他区服", 1038, 1093);
+                button(c, "立即绑定", 1360, 1093);
+                paint.setColor(0xffffffff);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(4);
+                c.drawCircle(1200, 1224, 38, paint);
+                c.drawLine(1188, 1212, 1212, 1236, paint);
+                c.drawLine(1212, 1212, 1188, 1236, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
             if (dialog.equals("sign")) button(c, "立即签到", 1200, 1138);
             else if (dialog.startsWith("ask")) {
                 text(c, "温馨提示", 1200, 600, 44, 0xff222222, true);
@@ -351,7 +367,21 @@ final class StationView extends View {
 
     private void dialogTap(float x, float y) {
         String d = dialog;
-        if (d.equals("sign") && near(x, y, 1200, 1138, 110, 38)) {
+        if (d.equals("role")) {
+            mark(near(x, y, 1200, 1224, 42, 42) ? "st-role-closed" : "st-role-tapped");
+            return;
+        }
+        if (d.equals("sign") && near(x, y, 1200, 1138, 110, 38) && !bound) {
+            mark("st-sign-dead");
+            if (++deadTaps < 4) return;
+            dialog = "role";
+            postDelayed(() -> {
+                mark("st-role-user");
+                bound = true;
+                dialog = "sign";
+                invalidate();
+            }, 6000);
+        } else if (d.equals("sign") && near(x, y, 1200, 1138, 110, 38)) {
             state[0] = TAKE;
             dialog = "wait";
             later("got0", 1500);

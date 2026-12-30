@@ -13,6 +13,8 @@ for p in test["platforms"]:
     source = p.pop("appendFrom", None)
     if source:
         steps, at = real[source]["steps"], p.pop("appendAt", None)
+        if "ask" in real[source]:
+            p["ask"] = real[source]["ask"]
         p["steps"] += steps[next(i for i, s in enumerate(steps) if s.get("t") == at):] if at else steps[1:]
     wait = p.pop("askWait", None)
     if wait:

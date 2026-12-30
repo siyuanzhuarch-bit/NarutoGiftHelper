@@ -1,6 +1,6 @@
 {
  "version": 999,
- "minApp": 15,
+ "minApp": 17,
  "updated": "test",
  "note": "emulator test rules for the mock app",
  "platforms": [
@@ -559,7 +559,7 @@
   {
    "id": "station",
    "name": "福利站测试",
-   "maxSeconds": 300,
+   "maxSeconds": 360,
    "steps": [
     {
      "op": "launch",
@@ -752,6 +752,64 @@
     {
      "op": "tap",
      "t": "看重置",
+     "exact": true,
+     "after": 1500
+    }
+   ],
+   "appendFrom": "qqbrowser",
+   "appendAt": "火影忍者"
+  },
+  {
+   "id": "first",
+   "name": "火影排第一测试",
+   "maxSeconds": 150,
+   "steps": [
+    {
+     "op": "launch",
+     "app": "礼包测试",
+     "packages": [
+      "com.siyuan.giftmock"
+     ],
+     "wait": 500
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3
+    },
+    {
+     "op": "tap",
+     "t": "看第一",
+     "exact": true,
+     "after": 1500
+    }
+   ],
+   "appendFrom": "qqbrowser",
+   "appendAt": "游戏"
+  },
+  {
+   "id": "tapped",
+   "name": "误点详情测试",
+   "maxSeconds": 150,
+   "steps": [
+    {
+     "op": "launch",
+     "app": "礼包测试",
+     "packages": [
+      "com.siyuan.giftmock"
+     ],
+     "wait": 500
+    },
+    {
+     "op": "clearPopups",
+     "t": "游戏礼包",
+     "exact": true,
+     "max": 3
+    },
+    {
+     "op": "tap",
+     "t": "看误点",
      "exact": true,
      "after": 1500
     }

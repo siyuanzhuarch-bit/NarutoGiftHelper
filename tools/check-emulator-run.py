@@ -90,6 +90,12 @@ if runs:
     first = log.split("点开就返回")[0]
     print("   station moves before the first task:", first.count("移到顶部"), "up,", first.count("往回拖") + first.count("滑动 "), "other; flings", marks.count("st-fling"))
     need(first.count("移到顶部") <= 2 and first.count("往回拖") + first.count("滑动 ") <= 3, "活跃度 put to the top without going up and down (12-30)")
+    print("   station sign-in:", [m for m in marks if re.match(r"st-(sign|role)", m)])
+    need("st-role-user" in marks and not {"st-role-closed", "st-role-tapped"} & set(marks) and "签到成功" in notes,
+         "签到 without effect tapped again; 选择区服角色 left to the user, not closed as an ad (12-31)")
+    need("first-later" in marks and not {"first-default", "first-cancel"} & set(marks) and "first-detail" not in marks,
+         "下次再说 tapped, 设为默认 never; 火影忍者 first in the row is not tapped again (12-31)")
+    need("tapped-detail" in marks, "opened the game's page by mistake: went back to the list")
     for d in ("desk", "desk2"):
         print(f"   {d}:", r1.get(d, {}).get("status"), r1.get(d, {}).get("notes"), r1.get(d, {}).get("error"))
         need(r1.get(d, {}).get("status") == "OK", f"{d}: mini program icon found in its folder")
@@ -114,7 +120,7 @@ if runs:
     need(rf.get("status") == "WARN" and any("授权" in n for n in rf.get("notes", [])) and marks.count("refuse-oneclick") == 1,
          "no consent given: said so, not run again")
     need(not [m for m in marks if re.match(r"(consent|refuse)-(tapped-by-helper|closed|grey)$", m)], "确认授权 never tapped by the helper, its window left alone")
-    for g in ("games", "reset"):
+    for g in ("games", "reset", "first", "tapped"):
         gm = r1.get(g, {})
         print(f"   {g}:", gm.get("status"), gm.get("notes"), gm.get("error"))
         need(gm.get("status") == "OK" and "领取成功" in gm.get("notes", []) and marks.count(g + "-right") == 1

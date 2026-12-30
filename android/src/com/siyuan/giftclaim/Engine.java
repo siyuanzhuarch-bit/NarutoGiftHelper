@@ -167,6 +167,7 @@ final class Engine extends Thread {
         lastPkg = null;
         choice = null;
         asked.clear();
+        platformAsk = p.optJSONObject("ask");
         s.overlay.status(count + " " + cur.name);
         long t0 = System.currentTimeMillis();
         deadline = t0 + p.optLong("maxSeconds", 240) * 1000;
@@ -209,6 +210,11 @@ final class Engine extends Thread {
      * look again. 2: the page is still loading (grey layer, nothing on it), wait and tap nothing. 0: neither.
      */
     private int guard(List<Finder.Hit> all) {
+        if (ask(platformAsk, all)) {            // 福利站 选择区服角色 has a × like an ad (12-31)
+            f.forgetPicture();
+            coveredSince = 0;
+            return 1;
+        }
         long now = System.currentTimeMillis();
         if (!f.covered()) {
             coveredSince = 0;
@@ -279,7 +285,13 @@ final class Engine extends Thread {
      * strip, vibrate, and wait until the window is gone. True when it was; ends this platform when it stays.
      */
     private boolean askUser(JSONObject st, List<Finder.Hit> all) {
-        JSONObject ask = st == null ? null : st.optJSONObject("ask");
+        return ask(st == null ? null : st.optJSONObject("ask"), all);
+    }
+
+    /** The "ask" of the whole platform: such a window can come up at any step and must not be closed as an ad. */
+    private JSONObject platformAsk;
+
+    private boolean ask(JSONObject ask, List<Finder.Hit> all) {
         if (ask == null) return false;
         Finder.Spec sp = spec(ask, "exists");
         if (first(f.filter(all, sp)) == null) return false;
@@ -604,6 +616,10 @@ final class Engine extends Thread {
         Finder.Spec behind = st.has("behind") ? new Finder.Spec(st.optString("behind"), true, 0.85f, 1) : null;
         long shadeSince = 0;
         int shadeBacks = 0;
+        long still = st.optLong("still", 0);          // a page that shows the same for so long is not loading any more
+        Set<String> was = null;
+        long wasAt = 0;
+        int wasActions = -1;
         while (true) {
             check();
             // text behind a dimmed popup is still readable, so a visible marker alone does not prove
@@ -611,9 +627,14 @@ final class Engine extends Thread {
             List<Finder.Hit> all = f.all();
             all.removeIf(f::pageSized);
             all.addAll(f.ocrHits(250));
-            see(all);
+            Set<String> words = see(all);
             Finder.Hit close = firstShort(all, closers), ad = firstShort(all, cues);
             long now = System.currentTimeMillis();
+            if (was == null || wasActions != s.actions || alike(was, words) < 0.8) {
+                was = words;
+                wasAt = now;
+                wasActions = s.actions;
+            }
             Finder.Hit next = close == null ? firstShort(all, nexts) : null;
             if (next != null && nextTaps < 8) {
                 // each page of the guide may have the button in the same place, so the same spot is tapped again
@@ -705,7 +726,7 @@ final class Engine extends Thread {
                     continue;
                 }
                 clearSince = 0;
-                if (now - since < grace) {
+                if (now - since < grace && (still == 0 || words.size() < 5 || now - wasAt < still)) {
                     pause(250);
                     continue;
                 }
@@ -869,6 +890,11 @@ final class Engine extends Thread {
         int again = st.optInt("again", 0);     // tap at once, and once more if the button is still there afterwards
         if (again == 0) h = settle(all -> nearest(f.filter(all, tsp), first), h);
         if (uncover(h, st)) return tapOpen(st);
+        if (st.optBoolean("unlessFirst") && firstOfRow(h)) {
+            line("「" + h.label + "」排在第一个，本来就选中了，不用点");
+            choice = st.optBoolean("sticky") ? st : null;
+            return true;
+        }
         if ("ocr".equals(h.pkg)) line("（截图识别到「" + h.label + "」）");
         int x = h.cx() + (int) Math.round(st.optDouble("dx", 0) * h.h());
         int y = h.cy() + (int) Math.round(st.optDouble("dy", 0) * h.h());
@@ -893,6 +919,17 @@ final class Engine extends Thread {
      * Taps several labels one after the other from a single reading of the screen (the tabs at the bottom of a
      * mini program stay where they are), without waiting for the pages in between.
      */
+    /** Nothing readable to the left of it on its line. */
+    private boolean firstOfRow(Finder.Hit h) {
+        for (Finder.Hit x : f.all()) {
+            if (Math.abs(x.cy() - h.cy()) < h.h() * 0.7f && x.h() < h.h() * 2 && x.cx() < h.r.left) return false;
+        }
+        for (Finder.Hit x : f.ocrHits(1500)) {
+            if (Math.abs(x.cy() - h.cy()) < h.h() * 0.7f && x.label.length() > 1 && x.cx() < h.r.left) return false;
+        }
+        return true;
+    }
+
     private boolean tapSeq(JSONObject st) {
         JSONArray ts = st.optJSONArray("ts");
         if (ts == null || ts.length() == 0) throw new Fail("规则缺少 ts");
@@ -943,6 +980,11 @@ final class Engine extends Thread {
         boolean below = false, extra = false, reopened = false, saved = false;
         String look = "up";                              // where the score is looked for: at the start it is further down
         long veil = 0;
+        // the sign-in window has no ×, and it stays open when its button had no effect (12-31)
+        Finder.Spec sign = st.has("sign") ? new Finder.Spec(st.optString("sign"), true, 0.11f, 0.915f) : null;
+        int signs = 0;
+        long signAt = 0, coverSince = 0;
+        boolean signed = false, coverTried = false;
         for (int round = 0; round < 90; round++) {
             check();
             List<Finder.Hit> all = f.all();
@@ -952,6 +994,29 @@ final class Engine extends Thread {
             Finder.Hit ok = first(f.filter(all, known));
             if (ok != null) {
                 tapHit(ok, ok.cx(), ok.cy());
+                if (signs > 0 && !signed) {
+                    signed = true;
+                    cur.note("签到成功");
+                }
+                pause(800);
+                continue;
+            }
+            Finder.Hit open = sign == null ? null : first(f.filter(all, sign));
+            if (open != null && !f.buried(open) && first(f.filter(all, title)) != null) {
+                long now = System.currentTimeMillis();
+                if (now - signAt < 5000) {
+                    round--;
+                    pause(500);
+                    continue;
+                }
+                if (signs >= 6) {
+                    evidence("sign", "签到窗口点了没反应");
+                    throw new Fail("签到窗口点了 " + signs + " 次都没反应，又没有叉号，关不掉");
+                }
+                signs++;
+                signAt = now;
+                line("签到窗口还开着，再点一次「" + open.label + "」");
+                tapHit(open, open.cx(), open.cy());
                 pause(800);
                 continue;
             }
@@ -964,6 +1029,25 @@ final class Engine extends Thread {
                 continue;
             }
             veil = 0;
+            if (cover == 0 && f.covered() && !coverTried) {
+                // a window we do not know: scrolling behind it is useless (12-31: two minutes of it)
+                if (coverSince == 0) coverSince = System.currentTimeMillis();
+                if (System.currentTimeMillis() - coverSince < 12000) {
+                    round--;
+                    pause(500);
+                    continue;
+                }
+                coverTried = true;
+                evidence("cover", "有不认识的窗口盖着页面");
+                Finder.Hit reload = first(f.filter(all, tabAt));
+                if (reload != null) {
+                    line("有不认识的窗口盖着页面，重新点一下「" + reload.label + "」");
+                    tapHit(reload, reload.cx(), reload.cy());
+                    pause(2000);
+                }
+                continue;
+            }
+            if (!f.covered()) coverSince = 0;
             if (f.filter(all, title).isEmpty()) {
                 if (++lost > 8) break;
                 line("不在「" + title.show() + "」，回去");
@@ -991,6 +1075,10 @@ final class Engine extends Thread {
                 tapHit(more, more.cx(), more.cy());
                 pause(800);
                 continue;
+            }
+            if (label == null && score < 0 && ups >= 8) {
+                evidence("noscore", "上下都找过了，没看到活跃度");
+                throw new Fail("上下都找过了，没看到「活跃度」");
             }
             // the score just under the title: then it, the chests and nine rows are on one screen
             if (label == null && !below && ups < 8) {
@@ -1078,21 +1166,17 @@ final class Engine extends Thread {
             }
             if (!gifts.isEmpty()) {
                 idle = 0;
-                long firstTap = 0;
                 taken.clear();
                 takenAt.clear();
-                gifts.sort((a, b) -> b.cy() - a.cy());      // from the bottom up: only rows below a taken one move
-                for (Finder.Hit g : gifts) {
-                    // the first 领取 refreshes the list after a second or more: be done by then
-                    if (firstTap > 0 && System.currentTimeMillis() - firstTap > 1100) break;
-                    if (!unmoved(page, g)) break;
-                    if (firstTap == 0) firstTap = System.currentTimeMillis();
-                    tapHit(g, g.cx(), g.cy());
-                    taken.add(page);
-                    takenAt.add(g);
-                    takenTime = System.currentTimeMillis();
-                    pause(200);
-                }
+                // One at a time: of three quick taps the server took only the first (12-30 and 12-31, every time), and
+                // the others only delayed the next look.
+                Finder.Hit g = gifts.get(0);
+                for (Finder.Hit x : gifts) if (x.cy() > g.cy()) g = x;
+                if (!unmoved(page, g)) continue;
+                tapHit(g, g.cx(), g.cy());
+                taken.add(page);
+                takenAt.add(g);
+                takenTime = System.currentTimeMillis();
                 pause(500);
                 continue;
             }

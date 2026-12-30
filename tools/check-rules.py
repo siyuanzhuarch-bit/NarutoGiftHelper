@@ -20,7 +20,7 @@ KNOWN = {"op", "t", "exact", "region", "timeout", "after", "optional", "fail", "
          "anchor", "sameRowAs", "refExact", "rowTol", "pick", "dx", "dy", "max", "scroll", "guard", "report",
          "dir", "times", "exists", "not", "tab", "tabRegion", "msg", "level", "evidence", "closers", "adCues", "nexts", "behind", "guard", "leave", "ts", "gap", "again", "rows",
          "score", "goal", "expand", "alt", "extra", "reopen",
-         "ring", "sticky", "ask", "patient", "still", "calm", "fx", "fy"}
+         "ring", "sign", "unlessFirst", "sticky", "ask", "patient", "still", "calm", "fx", "fy"}
 TEXT_KEYS = ("t", "row", "anchor", "exists", "sameRowAs", "tab", "btn", "score")
 errors = []
 
