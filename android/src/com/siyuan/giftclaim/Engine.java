@@ -815,7 +815,10 @@ final class Engine extends Thread {
      * hold still for three looks (about 0.8 s); otherwise one more look is enough.
      */
     private Finder.Hit settle(Function<List<Finder.Hit>, Finder.Hit> again, Finder.Hit h) {
-        boolean recent = System.currentTimeMillis() - s.actionAt < 4000;
+        // what counts for a hit from the picture is when it was taken: on a slow device it is read seconds later, and
+        // the row may have moved since (emulator 01-01: the tap hit 异人之下)
+        boolean recent = System.currentTimeMillis() - s.actionAt < 4000
+                || "ocr".equals(h.pkg) && f.shotAt() - s.actionAt < 2500;
         // the picture shows a new button before the text tree does, so a hit from the picture needs this too
         if ("ocr".equals(h.pkg) && !recent) return h;
         int same = 0;

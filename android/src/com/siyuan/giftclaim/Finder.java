@@ -123,6 +123,11 @@ final class Finder {
 
     void forgetPicture() { ocrCache = null; }
 
+    /** When the last read picture was taken; reading it can take seconds. */
+    private long shotAt;
+
+    long shotAt() { return shotAt; }
+
     private int[] picture;
     private int pictureW, pictureH;
 
@@ -299,8 +304,10 @@ final class Finder {
         List<Hit> out = new ArrayList<>();
         Ocr engine = ocr(service);
         if (engine == null) return out;
+        long taken = System.currentTimeMillis();
         Bitmap shot = service.screenshot();
         if (shot == null) return out;
+        shotAt = taken;
         try {
             long t0 = System.currentTimeMillis();
             int w = shot.getWidth(), h = shot.getHeight();
