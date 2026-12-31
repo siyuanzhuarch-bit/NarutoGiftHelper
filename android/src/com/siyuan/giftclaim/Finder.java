@@ -129,6 +129,12 @@ final class Finder {
 
     void forgetPicture() { ocrCache = null; }
 
+    /** The run is over: nothing of the screen is kept. */
+    void dropAll() {
+        ocrCache = null;
+        picture = null;
+    }
+
     /** When the last read picture was taken; reading it can take seconds. */
     private long shotAt;
 

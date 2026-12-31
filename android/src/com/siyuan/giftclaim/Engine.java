@@ -99,7 +99,9 @@ final class Engine extends Thread {
     private void rest() {
         if (!running) return;
         s.work(false);
+        f.dropAll();
         Finder.release();
+        Runtime.getRuntime().gc();      // once: the pictures of a whole run are free now, give the memory back
         running = false;
     }
 

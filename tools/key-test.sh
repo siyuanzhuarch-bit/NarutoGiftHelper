@@ -26,22 +26,23 @@ page() { adb shell am start -W -n com.siyuan.giftmock/.MockActivity --es page ke
 volume() { adb shell settings get system volume_music_speaker | tr -d '\r'; }
 key() { adb shell "sendevent $dev 1 $1 1; sendevent $dev 0 0 0; sleep 0.08; sendevent $dev 1 $1 0; sendevent $dev 0 0 0"; }
 measure() {   # name; six down and six up, one step each
-  adb logcat -c; local a b c
-  key 115; key 115; sleep 2; a="$(volume)"
-  adb logcat -c
+  local a b c
+  adb shell cmd media_session volume --stream 3 --set 9 > /dev/null 2>&1; sleep 5; a="$(volume)"
+  adb logcat -c; sleep 1; adb logcat -c
   for _ in 1 2 3 4 5 6; do key 114; sleep 0.5; done; sleep 2.5; b="$(volume)"
   for _ in 1 2 3 4 5 6; do key 115; sleep 0.5; done; sleep 2.5; c="$(volume)"
   say "STATE $1 volume $a $b $c"
   adb logcat -d -s GiftMock | grep -o 'MOCKKEY.*' | tee -a "$log"
 }
 stutter() {   # name; the process stops answering between press and release
-  local a b p; p="$(pid)"; a="$(volume)"; adb logcat -c
+  local a b p; p="$(pid)"
+  adb shell cmd media_session volume --stream 3 --set 9 > /dev/null 2>&1; sleep 5; a="$(volume)"
+  adb logcat -c; sleep 1; adb logcat -c
   for _ in 1 2 3; do
     adb shell "sendevent $dev 1 114 1; sendevent $dev 0 0 0; kill -STOP $p; sleep 0.08; sendevent $dev 1 114 0; sendevent $dev 0 0 0; sleep 1.2; kill -CONT $p"; sleep 0.6
   done; sleep 2; b="$(volume)"
   say "STATE $1 volume $a $b"
   adb logcat -d -s GiftMock | grep -o 'MOCKKEY.*' | tee -a "$log"
-  adb shell cmd media_session volume --stream 3 --set 8 > /dev/null 2>&1
 }
 power() {     # name; the power key must switch the screen off and on again
   local r=""; for _ in 1 2; do key 116; sleep 2; r="$r $(adb shell dumpsys power | grep -m1 -o 'mWakefulness=[A-Za-z]*' | cut -d= -f2 | tr -d '\r')"; done
@@ -53,6 +54,7 @@ load() {      # name; what the process costs while other apps are used for 40 s
   for _ in $(seq 1 20); do adb shell "input swipe 640 900 640 300 200; input swipe 640 300 640 900 200"; sleep 1; done
   b="$(adb shell cat /proc/$p/stat | awk '{print $14+$15}')"
   say "LOAD $1 cpu_ms $(( (b - a) * 10 )) pss_kb $(adb shell dumpsys meminfo $pkg | grep -m1 -E 'TOTAL( PSS)?:?' | grep -oE '[0-9]+' | head -1) threads $(adb shell ls /proc/$p/task | wc -l)"
+  adb shell dumpsys meminfo $pkg > "$out/meminfo-$1.txt"
   page
 }
 service() {   # name; what the system says about the service

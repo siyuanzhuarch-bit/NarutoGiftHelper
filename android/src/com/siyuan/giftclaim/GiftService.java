@@ -362,7 +362,10 @@ public class GiftService extends AccessibilityService {
                 public void onSuccess(ScreenshotResult result) {
                     try {
                         Bitmap hw = Bitmap.wrapHardwareBuffer(result.getHardwareBuffer(), result.getColorSpace());
-                        if (hw != null) out.set(hw.copy(Bitmap.Config.ARGB_8888, false));
+                        if (hw != null) {
+                            out.set(hw.copy(Bitmap.Config.ARGB_8888, false));
+                            hw.recycle();       // 14 MB outside the Java heap, else kept until some later GC
+                        }
                         result.getHardwareBuffer().close();
                     } catch (RuntimeException ignored) {
                     }
