@@ -1,8 +1,8 @@
 {
- "version": 14,
+ "version": 15,
  "minApp": 17,
- "updated": "2026-12-31",
- "note": "QQ浏览器：关掉「设为默认浏览器」，火影排第一时不再多点；福利站：签到窗口点了没反应会再点，选角色时等你选",
+ "updated": "2027-01-01",
+ "note": "QQ浏览器：选好火影忍者后直接点「去领取」，不再把礼包列表误认成详情页",
  "platforms": [
   {
    "id": "xinyue",
@@ -323,33 +323,6 @@
      "unlessFirst": true
     },
     {
-     "op": "if",
-     "exists": "re:正版火影|^攻略$|^极速更新$",
-     "region": [
-      0.12,
-      1
-     ],
-     "timeout": 1500,
-     "still": 1000,
-     "then": [
-      {
-       "op": "note",
-       "msg": "直接进了火影忍者的详情页，退回列表再领"
-      },
-      {
-       "op": "back",
-       "after": 1500
-      },
-      {
-       "op": "backTo",
-       "t": "去看看",
-       "max": 3,
-       "fail": "退不回游戏频道",
-       "exact": true
-      }
-     ]
-    },
-    {
      "op": "tapRow",
      "row": "re:\\d+个礼包未领取",
      "btn": "去领取",
@@ -358,7 +331,7 @@
      "else": [
       {
        "op": "if",
-       "exists": "re:正版火影|^攻略$|^极速更新$",
+       "exists": "re:正版火影|^攻略$",
        "region": [
         0.12,
         1
@@ -375,10 +348,14 @@
         },
         {
          "op": "backTo",
-         "t": "去看看",
+         "t": "多窗口",
+         "exact": true,
+         "region": [
+          0.9,
+          1
+         ],
          "max": 3,
-         "fail": "退不回游戏频道",
-         "exact": true
+         "fail": "退不回游戏频道"
         },
         {
          "op": "tapRow",
@@ -437,10 +414,14 @@
         },
         {
          "op": "backTo",
-         "t": "去看看",
+         "t": "多窗口",
+         "exact": true,
+         "region": [
+          0.9,
+          1
+         ],
          "max": 3,
-         "fail": "退不回游戏频道",
-         "exact": true
+         "fail": "退不回游戏频道"
         },
         {
          "op": "tap",
@@ -457,33 +438,6 @@
          "unlessFirst": true
         },
         {
-         "op": "if",
-         "exists": "re:正版火影|^攻略$|^极速更新$",
-         "region": [
-          0.12,
-          1
-         ],
-         "timeout": 1500,
-         "still": 1000,
-         "then": [
-          {
-           "op": "note",
-           "msg": "直接进了火影忍者的详情页，退回列表再领"
-          },
-          {
-           "op": "back",
-           "after": 1500
-          },
-          {
-           "op": "backTo",
-           "t": "去看看",
-           "max": 3,
-           "fail": "退不回游戏频道",
-           "exact": true
-          }
-         ]
-        },
-        {
          "op": "tapRow",
          "row": "re:\\d+个礼包未领取",
          "btn": "去领取",
@@ -492,7 +446,7 @@
          "else": [
           {
            "op": "if",
-           "exists": "re:正版火影|^攻略$|^极速更新$",
+           "exists": "re:正版火影|^攻略$",
            "region": [
             0.12,
             1
@@ -509,10 +463,14 @@
             },
             {
              "op": "backTo",
-             "t": "去看看",
+             "t": "多窗口",
+             "exact": true,
+             "region": [
+              0.9,
+              1
+             ],
              "max": 3,
-             "fail": "退不回游戏频道",
-             "exact": true
+             "fail": "退不回游戏频道"
             },
             {
              "op": "tapRow",
@@ -571,10 +529,14 @@
             },
             {
              "op": "backTo",
-             "t": "去看看",
+             "t": "多窗口",
+             "exact": true,
+             "region": [
+              0.9,
+              1
+             ],
              "max": 3,
-             "fail": "退不回游戏频道",
-             "exact": true
+             "fail": "退不回游戏频道"
             },
             {
              "op": "tap",
@@ -591,33 +553,6 @@
              "unlessFirst": true
             },
             {
-             "op": "if",
-             "exists": "re:正版火影|^攻略$|^极速更新$",
-             "region": [
-              0.12,
-              1
-             ],
-             "timeout": 1500,
-             "still": 1000,
-             "then": [
-              {
-               "op": "note",
-               "msg": "直接进了火影忍者的详情页，退回列表再领"
-              },
-              {
-               "op": "back",
-               "after": 1500
-              },
-              {
-               "op": "backTo",
-               "t": "去看看",
-               "max": 3,
-               "fail": "退不回游戏频道",
-               "exact": true
-              }
-             ]
-            },
-            {
              "op": "tapRow",
              "row": "re:\\d+个礼包未领取",
              "btn": "去领取",
@@ -626,7 +561,7 @@
              "else": [
               {
                "op": "if",
-               "exists": "re:正版火影|^攻略$|^极速更新$",
+               "exists": "re:正版火影|^攻略$",
                "region": [
                 0.12,
                 1
@@ -643,10 +578,14 @@
                 },
                 {
                  "op": "backTo",
-                 "t": "去看看",
+                 "t": "多窗口",
+                 "exact": true,
+                 "region": [
+                  0.9,
+                  1
+                 ],
                  "max": 3,
-                 "fail": "退不回游戏频道",
-                 "exact": true
+                 "fail": "退不回游戏频道"
                 },
                 {
                  "op": "tapRow",

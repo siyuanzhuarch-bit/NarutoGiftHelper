@@ -95,6 +95,7 @@ if runs:
          "签到 without effect tapped again; 选择区服角色 left to the user, not closed as an ad (12-31)")
     need("first-later" in marks and not {"first-default", "first-cancel"} & set(marks) and "first-detail" not in marks,
          "下次再说 tapped, 设为默认 never; 火影忍者 first in the row is not tapped again (12-31)")
+    need(not [m for m in marks if m.endswith("-refreshed")], "the list of gifts is never left with Back (01-01: it only refreshes)")
     need("tapped-detail" in marks, "opened the game's page by mistake: went back to the list")
     for d in ("desk", "desk2"):
         print(f"   {d}:", r1.get(d, {}).get("status"), r1.get(d, {}).get("notes"), r1.get(d, {}).get("error"))

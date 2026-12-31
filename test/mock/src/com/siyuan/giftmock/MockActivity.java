@@ -154,6 +154,10 @@ public class MockActivity extends Activity {
                 gameBack.run();
                 return;
             }
+            if (listId != null) {
+                mark(listId + "refreshed");
+                return;
+            }
             if (station != null) {
                 if (station.back()) return;
                 mark("station-exit");       // the mini program would be closed
@@ -371,6 +375,7 @@ public class MockActivity extends Activity {
      * (or without one). 去领取 of the wrong game asks for that game's data; Back closes the question, then the page.
      */
     private Runnable gameBack;
+    private String listId;
 
     private void games(String mode) {
         boolean withAd = mode.equals("games");
@@ -430,6 +435,7 @@ public class MockActivity extends Activity {
             page.addView(label(right ? "恭喜获得" : "1个礼包未领取"));
             page.addView(label("QQ浏览器渠道用户认证"));
             f.addView(page);
+            p.setVisibility(View.INVISIBLE);
             LinearLayout q = column();
             if (!right) {
                 q.setClickable(true);
@@ -445,12 +451,19 @@ public class MockActivity extends Activity {
                     f.removeView(q);
                 } else {
                     f.removeView(page);
+                    p.setVisibility(View.VISIBLE);
                     gameBack = null;
                 }
             };
         }));
         p.addView(row);
-        for (String t : new String[]{"抢Q币", "去看看", "发现", "更多活动福利"}) p.addView(label(t));
+        // the texts of 01-01: 极速更新 stands on this list too, 去看看 does not; Back here only refreshes the list
+        for (String t : new String[]{"去分享", "去抽奖", "极速更新"}) p.addView(label(t));
+        p.addView(new View(this), new LinearLayout.LayoutParams(10, 0, 1));
+        LinearLayout bar = new LinearLayout(this);
+        for (String t : new String[]{"推荐", "小说", "首页", "多窗口"}) bar.addView(label(t));
+        p.addView(bar);
+        listId = id;
         f.addView(p);
         setContentView(f);
     }
