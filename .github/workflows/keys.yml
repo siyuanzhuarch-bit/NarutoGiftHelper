@@ -1,0 +1,72 @@
+# Volume and power keys with the accessibility service off, resting, working and frozen; 1.3.1 against this version.
+name: Key test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main', 'fix/**']
+    paths: ['android/**', 'tools/key-test.sh', 'tools/check-key-run.py', '.github/workflows/keys.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  keys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK 35 and Build Tools 35.0.0
+        run: |
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          manager="$(ls "$sdk"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$manager" --licenses > /dev/null || true
+          "$manager" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .build-tools/ocr/*.aar
+            .build-tools/ocr/*.whl
+          key: ocr-ort-1.23.2-rapidocr-1.2.3
+      - name: Build this version, 1.3.1 and the test page (same throwaway key)
+        run: |
+          mkdir -p .build-tools
+          python3 tools/make-test-rules.py .build-tools/test-rules.json
+          bash test/mock/build.sh "$PWD/deliverables-test"
+          export GIFT_ABIS="x86_64" GIFT_RULES="$PWD/.build-tools/test-rules.json" GIFT_DEBUGGABLE=1 GIFT_KEYSTORE="$PWD/.build-tools/test.jks"
+          GIFT_OUT="$PWD/deliverables-test" bash android/build-apk.sh
+          git fetch --depth 1 origin tag v1.3.1
+          git worktree add ../old v1.3.1
+          mkdir -p ../old/.build-tools && cp -r .build-tools/ocr ../old/.build-tools/
+          GIFT_OUT="$PWD/deliverables-old" bash ../old/android/build-apk.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Keys on API ${{ matrix.api }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_tablet
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tools/key-test.sh deliverables-test/NarutoGiftHelper.apk deliverables-old/NarutoGiftHelper.apk deliverables-test/GiftMock.apk test-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: keys-api${{ matrix.api }}
+          path: test-out/
+          retention-days: 14

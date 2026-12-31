@@ -1,10 +1,12 @@
+<!-- The resting state: no events, no window tracking, never the keys. GiftService.work(true) asks for more during a run.
+     canRequestFilterKeyEvents must not come back: with it every key press of the whole tablet waits for this app's answer,
+     up to 500 ms each, also when nothing is being claimed (volume keys late and jumping, 2027-01-01). -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/service_desc"
-    android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews|flagRequestFilterKeyEvents"
+    android:accessibilityFlags="flagDefault"
+    android:packageNames="com.siyuan.giftclaim"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="true"
-    android:canRequestFilterKeyEvents="true"
     android:canTakeScreenshot="true"
-    android:notificationTimeout="200"/>
+    android:notificationTimeout="1000"/>

@@ -35,6 +35,7 @@ public class MockActivity extends Activity {
         else if ("games".equals(page) || "reset".equals(page) || "tapped".equals(page)) games(page);
         else if ("first".equals(page)) first();
         else if ("flaky".equals(page)) flaky();
+        else if ("keys".equals(page)) setContentView(label("按键延迟测试"));
         else if ("cover".equals(page)) cover();
         else if ("tasks".equals(page)) tasks();
         else if ("detail".equals(page)) detail();
@@ -140,6 +141,19 @@ public class MockActivity extends Activity {
             home.run();
         });
         setContentView(l);
+    }
+
+    /** tools/key-test.sh: when the kernel saw the key and when it got here; the volume then changes as usual. */
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        int c = e.getKeyCode();
+        if (!"keys".equals(getIntent().getStringExtra("page"))
+                || c != android.view.KeyEvent.KEYCODE_VOLUME_DOWN && c != android.view.KeyEvent.KEYCODE_VOLUME_UP) return super.dispatchKeyEvent(e);
+        long late = android.os.SystemClock.uptimeMillis() - e.getEventTime();
+        boolean done = super.dispatchKeyEvent(e);
+        Log.i("GiftMock", "MOCKKEY " + (c == android.view.KeyEvent.KEYCODE_VOLUME_UP ? "up" : "down") + " action=" + e.getAction()
+                + " repeat=" + e.getRepeatCount() + " late=" + late);
+        return done;
     }
 
     @Override

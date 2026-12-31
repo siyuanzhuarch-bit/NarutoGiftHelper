@@ -108,6 +108,12 @@ final class Finder {
         return ocr;
     }
 
+    /** After a run: the models and their threads are not kept while the service only rests (about 100 MB). */
+    static synchronized void release() {
+        if (ocr != null) ocr.close();
+        ocr = null;
+    }
+
     private static byte[] asset(android.content.Context c, String name) throws Exception {
         try (InputStream in = c.getAssets().open(name)) {
             ByteArrayOutputStream b = new ByteArrayOutputStream();

@@ -91,16 +91,25 @@ final class Engine extends Thread {
             s.overlay.hide();
             Launch.toast(s, "运行出错：" + t);
         } finally {
-            running = false;
+            rest();
         }
+    }
+
+    /** Back to the resting state, whatever ended the run. Only then may the next run start. */
+    private void rest() {
+        if (!running) return;
+        s.work(false);
+        Finder.release();
+        running = false;
     }
 
     private void body() {
         Rules rules = Rules.load(s);
         report = RunReport.begin(s, trigger, rules);
         Log.app(s, "开始运行（" + trigger + "）：" + ids + "，规则 " + report.rules);
+        s.work(true);
         s.closeShade();
-        new Thread(() -> Finder.ocr(s), "ocr-preload").start();   // the first look should not wait for the models
+        new Thread(() -> { if (running) Finder.ocr(s); }, "ocr-preload").start();   // the first look should not wait for the models
         s.overlay.show(() -> requestStop("点了停止"));
         try {
             List<JSONObject> chosen = new ArrayList<>();
@@ -136,7 +145,7 @@ final class Engine extends Thread {
             RunReport.save(s, report);
             Diag.prune(s);
             Prefs.of(s).edit().putString(Prefs.LAST_DAY, Prefs.today()).apply();
-            running = false;
+            rest();
             Log.app(s, "运行结束：" + report.overall() + (report.stop.isEmpty() ? "" : "（" + report.stop + "）"));
             try {
                 Intent show = new Intent(s, MainActivity.class)

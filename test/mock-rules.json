@@ -964,6 +964,32 @@
      "ms": 60000
     }
    ]
+  },
+  {
+   "id": "busy",
+   "name": "满负荷测试",
+   "enabled": false,
+   "maxSeconds": 120,
+   "steps": [
+    {
+     "op": "if",
+     "exists": "屏幕上没有的字甲",
+     "timeout": 30000,
+     "patient": true
+    },
+    {
+     "op": "if",
+     "exists": "屏幕上没有的字乙",
+     "timeout": 30000,
+     "patient": true
+    },
+    {
+     "op": "if",
+     "exists": "屏幕上没有的字丙",
+     "timeout": 30000,
+     "patient": true
+    }
+   ]
   }
  ]
 }

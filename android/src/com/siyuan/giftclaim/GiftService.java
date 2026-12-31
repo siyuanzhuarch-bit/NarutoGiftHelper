@@ -1,6 +1,7 @@
 package com.siyuan.giftclaim;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.accessibilityservice.GestureDescription;
 import android.content.ComponentName;
 import android.content.Context;
@@ -16,7 +17,6 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.view.Display;
-import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 
@@ -54,7 +54,34 @@ public class GiftService extends AccessibilityService {
     protected void onServiceConnected() {
         instance = this;
         overlay = new Overlay(this);
-        Log.app(this, "无障碍服务已连接");
+        work(false);
+        Log.app(this, "无障碍服务已连接（空闲）");
+    }
+
+    /**
+     * Two states. Resting (the service is on, nothing is claimed): no event of any other app reaches this process and the
+     * system does not track windows for it. Working (only during a run): the windows and texts of the screen, and the
+     * events that keep the system's cache of them fresh; from all apps, because the desktop, 微信 and system dialogs are
+     * part of a run. Keys are not asked for in either state.
+     */
+    void work(boolean on) {
+        try {
+            AccessibilityServiceInfo i = getServiceInfo();
+            if (i == null) return;
+            i.eventTypes = on ? AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED : 0;
+            i.packageNames = on ? null : new String[]{getPackageName()};
+            i.notificationTimeout = on ? 200 : 1000;
+            i.flags = on ? AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+                    | AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                    | AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS : AccessibilityServiceInfo.DEFAULT;
+            setServiceInfo(i);              // also empties the cache of texts, which got no updates while resting
+            // the window list arrives a moment after it was asked for
+            for (int k = 0; on && k < 20 && getWindows().isEmpty(); k++) Thread.sleep(100);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (RuntimeException e) {
+            Log.app(this, "切换" + (on ? "工作" : "空闲") + "状态失败：" + e);
+        }
     }
 
     @Override
@@ -75,15 +102,6 @@ public class GiftService extends AccessibilityService {
         stopRun("无障碍服务被系统结束");
         instance = null;
         super.onDestroy();
-    }
-
-    /** Keys are only logged. Volume down used to stop a run: turning the sound down ended 福利站 half way (12-29). */
-    @Override
-    protected boolean onKeyEvent(KeyEvent event) {
-        Engine e = engine;
-        boolean running = e != null && e.isRunning();
-        if (running) Log.app(this, "按键 " + KeyEvent.keyCodeToString(event.getKeyCode()) + " " + event.getAction());
-        return false;
     }
 
     // ------------------------------------------------------------------ state
@@ -339,7 +357,7 @@ public class GiftService extends AccessibilityService {
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<Bitmap> out = new AtomicReference<>();
         try {
-            takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+            takeScreenshot(Display.DEFAULT_DISPLAY, Runnable::run, new TakeScreenshotCallback() {
                 @Override
                 public void onSuccess(ScreenshotResult result) {
                     try {
